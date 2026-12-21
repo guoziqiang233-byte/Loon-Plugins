@@ -51,11 +51,13 @@ DOMAIN,rttrack.ddxq.mobi,REJECT
 ^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
 
 [Script]
-# 广告接口回完整成功信封（替代原 13 条 reject-dict，接口集合等价：
-# advert/ 前缀、getHomeAdPop、queryMyPagePopup、getVipAd、cart/vipGuide、
-# marketingNotice?、search 三热词?、getRecommend$、userLike?、flowData$；
-# ? 与 $ 锚定与原规则一致，不扩大拦截范围）
-request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
+# 广告接口回完整成功信封（替代原 13 条 reject-dict；
+# 2026-12-21 测试版：单变量放行 advert/ 前缀，验证中间页「叮咚超市/
+# 新鲜零食」空白是否由 advert/ 回空误拦导致，其余 12 接口不变；
+# 回滚点 0fa042d。getHomeAdPop、queryMyPagePopup、getVipAd、
+# cart/vipGuide、marketingNotice?、search 三热词?、getRecommend$、
+# userLike?、flowData$；? 与 $ 锚定不变，不扩大拦截范围）
+request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
 # 我的页 VIP 栏（gw.api，原 reject-dict 同样改信封回空）
 request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
 # 底栏 AI 入口 + 首页推荐流广告条目（脚本按条目过滤）
