@@ -1,0 +1,73 @@
+#!name = 淘宝去广告
+#!desc = 淘宝 App 去开屏、弹窗、首页信息流与界面广告，保留下单支付等正常功能。
+#!author = RuCu6 / Hey-sayiwanna（合并去重）
+#!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-loon.html
+#!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/icon.png
+#!homepage = https://hub.kelee.one
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(998)
+#!date = 2026-12-12
+#!tag = 去广告
+
+[Rule]
+# 私有长连接与 QUIC：把核心网关逼回 HTTPS，否则 MitM 看不到、脚本跑不到
+AND,((DOMAIN-SUFFIX,taobao.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,alicdn.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,aliyuncs.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,openacs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+
+# 阿里 HTTPDNS（AMDC）、广告图 CDN、埋点与广告上报
+DOMAIN,amdc.m.taobao.com,REJECT
+DOMAIN,amdc.alibabachengdun.com,REJECT
+DOMAIN,httpdns.alicdn.com,REJECT
+DOMAIN,ossgw.alicdn.com,REJECT
+DOMAIN,ems.youku.com,REJECT
+DOMAIN,hudong.alicdn.com,REJECT
+DOMAIN,tunion-api.m.taobao.com,REJECT
+DOMAIN,wgo.mmstat.com,REJECT
+DOMAIN,log.mmstat.com,REJECT
+DOMAIN,loggw-ex.alipay.com,REJECT
+DOMAIN,adashx.m.taobao.com,REJECT
+DOMAIN,h-adashx.ut.taobao.com,REJECT
+DOMAIN,adashbc.ut.taobao.com,REJECT
+DOMAIN,adashxgc.ut.taobao.com,REJECT
+DOMAIN,m-adash.m.taobao.com,REJECT
+DOMAIN,ut.taobao.com,REJECT
+
+# 业务与风控域名直连
+DOMAIN-SUFFIX,taobao.com,DIRECT
+DOMAIN-SUFFIX,alicdn.com,DIRECT
+DOMAIN-SUFFIX,aliyuncs.com,DIRECT
+DOMAIN-SUFFIX,aliapp.org,DIRECT
+DOMAIN-SUFFIX,alibabachengdun.com,DIRECT
+DOMAIN-SUFFIX,alipay.com,DIRECT
+DOMAIN-SUFFIX,alipayobjects.com,DIRECT
+
+[Rewrite]
+# 配置下发每次拿完整内容（不让服务器回 304），脚本才能净化
+
+# 淘宝二楼配置（不返回空，只让页面拿不到广告楼层）；poplayer 模板改由脚本响应净化，这里不再 reject，避免请求被终止
+^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.(volvo\.secondfloor\.getconfig|wireless\.home\.newface\.awesome\.get) reject-dict
+
+# 闪购开屏图与开屏视频（CDN 直出，不走接口）
+
+# 淘宝开屏图 CDN（imgextra 的固定尺寸广告图）直接断开
+^https:\/\/(?:gw|heic)\.alicdn\.com\/imgextra\/i\d\/\d*\/?[\w!]+-\d-(?:octopus|tps)-(?:1080|1125)-\d{4}\.(?:jpg|png)_(?:1\d{3}|9\d{2})x(?:\d|1\d{3}|9\d{2})q[59]0 reject
+
+[Script]
+# 一、「我的 → 全部功能 → 去广告设置」本地设置页（开关存本地，不联网）
+
+# 二、闪购开屏、弹窗、二楼、底栏动效、广告上报：请求阶段本地 0ms 秒回，不等服务器
+
+# 三、淘宝本体开屏与广告接口：请求阶段直接回 mtop 空包（合并后两条上游的重复项只留这一处，避免 Rewrite 与 Script 抢槽位）
+http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|cloudvideo\.video\.query|idle\.home\.welcome)|trip\.activity\.querytmsresources) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261212, requires-body=false, timeout=8, tag=淘宝开屏与广告接口本地秒回
+
+# 四、闪购首页、我的、消息、订单、配置等核心接口净化（保留正常内容，只删广告位）
+
+# 五、淘宝开屏活动模板：清空图片 / 视频并关闭（可莉分支）
+http-response ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261212, requires-body=true, timeout=10, tag=淘宝开屏活动模板净化
+
+[MitM]
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, openacs.m.taobao.com, heic.alicdn.com, gw.alicdn.com, poplayer.template.alibaba.com

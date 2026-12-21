@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>红果短剧去广告 · 合并增强版 · 导入 Loon</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#26303c;--txt:#e6edf3;--sub:#8b98a5;--acc:#0a84ff;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;padding:28px 18px 40px;background:radial-gradient(120% 80% at 50% 0%,#12233a 0%,var(--bg) 60%) no-repeat,var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;line-height:1.6;min-height:100vh;}
+  .wrap{max-width:440px;margin:0 auto;}
+  .title{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.3px;}
+  .subtitle{color:var(--sub);font-size:13px;margin:0 0 22px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px 16px;border:0;border-radius:12px;background:linear-gradient(180deg,#3b9bff,#0a6fe0);color:#fff;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 8px 20px rgba(10,132,255,.28);}
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line);box-shadow:none;font-weight:500;font-size:14px;margin-top:10px;}
+  .linkbox{margin-top:12px;padding:12px;border-radius:10px;background:#0b1017;border:1px dashed var(--line);color:var(--sub);font-size:12px;word-break:break-all;font-family:ui-monospace,Menlo,monospace;}
+  .h{font-size:13px;font-weight:600;color:var(--txt);margin:0 0 10px;}
+  ul{margin:0;padding-left:18px;color:var(--sub);font-size:13px;}
+  li{margin-bottom:7px;}
+  li b{color:#cfd8e3;font-weight:600;}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;margin:0 4px 5px 0;background:#1b2734;border:1px solid var(--line);color:#b6c2cf;font-size:11.5px;}
+  .warn{border-color:#2b4a6b;background:#121a24;}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0a6fe0;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">红果短剧去广告 · 合并增强版</h1>
+  <p class="subtitle">固定地址；纯域名层拦截，不需要 MITM / 证书。以后在 Loon 里直接更新即可</p>
+  <div class="card">
+    <button class="btn" id="go">安装到 Loon</button>
+    <button class="btn ghost" id="copy">复制插件地址</button>
+    <div class="linkbox" id="url">https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx</div>
+  </div>
+
+  <div class="card warn">
+    <p class="h">导入前必做</p>
+    <ul>
+      <li><b>先停用 / 删除旧的红果去广告插件</b>（含上一版「最高画质」版、hgdj.lpx、hongguo-lite / plus），不要同时开</li>
+      <li>如果之前装过带「最高画质」的版本：更新本插件后，把红果<b>从后台彻底划掉再重开</b></li>
+      <li>本插件<b>不再需要 MITM / 证书</b>；之前因证书校验失败导致的接口报错会消失</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">这一版做了什么</p>
+    <ul>
+      <li><b>保留原合并版的域名层广告拦截</b>：融合 hgdj 与 HongGuo Lite Plus，已处理 byteimg.com / zijieapi.com 冲突</li>
+      <li><b>撤回了最高画质与 MITM 改写</b>：红果 App 拒绝 Loon 的 MITM 证书（日志 certificate unknown，597 次握手失败），新增的 fqnovel.com 解密导致核心接口失败并触发「继续观看」跳转失败；最高画质脚本也从未执行</li>
+      <li>因此本版只做域名拦截，<b>不碰红果的 HTTPS 流量</b>，打开和播放恢复正常</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">安装后自检</p>
+    <ul>
+      <li>Loon 请求记录里广告域显示 <b>REJECT</b>（如 pangolin-sdk-toutiao.com）</li>
+      <li>不再出现 api5-normal-sinfonlinea.fqnovel.com 的 MITM / certificate unknown 报错</li>
+      <li>「继续观看」跳转恢复正常，如仍失败就把最新日志发我</li>
+      <li>按钮无反应时，复制上方地址到 Loon → 插件 → 右上角 + 手动添加</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+<script>
+  var PLUGIN = "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx";
+  var SCHEME = "loon://import?plugin=" + encodeURIComponent(PLUGIN);
+  document.getElementById("go").addEventListener("click", function () {
+    window.location.href = SCHEME;
+  });
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = PLUGIN;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制，去 Loon 粘贴"); }, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("已复制，去 Loon 粘贴"); }
+      catch (e) { toast("请长按上方地址复制"); }
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+<script type="text/plain" src="./hongguo-merged.lpx"></script>
+<script type="text/plain" src="./hongguo-merged.txt"></script>
+</body>
+</html>

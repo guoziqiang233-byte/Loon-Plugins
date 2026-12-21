@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>腾讯视频 净化 · 合并版（手机） · 导入 Loon</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --line:#26303c;
+    --txt:#e6edf3; --sub:#8b98a5; --acc:#0a84ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;padding:28px 18px 40px;
+    background:radial-gradient(120% 80% at 50% 0%,#12233a 0%,var(--bg) 60%) no-repeat,var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    line-height:1.6;min-height:100vh;
+  }
+  .wrap{max-width:440px;margin:0 auto;}
+  .title{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.3px;}
+  .subtitle{color:var(--sub);font-size:13px;margin:0 0 22px;}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:14px;
+  }
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;padding:15px 16px;border:0;border-radius:12px;
+    background:linear-gradient(180deg,#3b9bff,#0a6fe0);
+    color:#fff;font-size:16px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 8px 20px rgba(10,132,255,.28);
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{
+    background:transparent;color:var(--txt);border:1px solid var(--line);
+    box-shadow:none;font-weight:500;font-size:14px;margin-top:10px;
+  }
+  .linkbox{
+    margin-top:12px;padding:12px;border-radius:10px;background:#0b1017;
+    border:1px dashed var(--line);color:var(--sub);font-size:12px;
+    word-break:break-all;font-family:ui-monospace,Menlo,monospace;
+  }
+  .h{font-size:13px;font-weight:600;color:var(--txt);margin:0 0 10px;}
+  ul{margin:0;padding-left:18px;color:var(--sub);font-size:13px;}
+  li{margin-bottom:7px;}
+  li b{color:#cfd8e3;font-weight:600;}
+  .tag{
+    display:inline-block;padding:1px 7px;border-radius:6px;margin:0 4px 5px 0;
+    background:#1b2734;border:1px solid var(--line);color:#b6c2cf;font-size:11.5px;
+  }
+  .warn{border-color:#2b4a6b;background:#121a24;}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:#0a6fe0;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:.25s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">腾讯视频 净化 · 合并版（手机）</h1>
+  <p class="subtitle">手机版单文件插件、一个固定地址；以后在 Loon 里点“更新”即可。装之前先删掉旧的腾讯视频插件</p>
+  <div class="card">
+    <button class="btn" id="go">安装到 Loon</button>
+    <button class="btn ghost" id="copy">复制插件地址</button>
+    <div class="linkbox" id="url">https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/phone/txvideo-phone.lpx</div>
+  </div>
+
+  <div class="card warn">
+    <p class="h">导入前必做</p>
+    <ul>
+      <li><b>先删掉旧的腾讯视频插件</b>（TxvideoAD、Hey腾讯视频、腾讯视频 HD 去广告）：同一个接口挂两个响应脚本会互相压制，两个都开等于都没开</li>
+      <li>手机上<b>不要同时装 iPad 版</b>：两个版本是独立地址，规则重叠，只留这一个</li>
+      <li>需要 Loon <b>3.5.1 (983)</b> 及以上，<b>开启 MitM</b> 并信任证书</li>
+      <li>装好后<b>把腾讯视频从后台彻底划掉再打开</b>，开屏才会按新配置走</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">这一版做了什么</p>
+    <ul>
+      <li><b>主体 TxvideoAD（Loon 原生）</b>：9.04.96 的开屏、暂停广告、前贴/中插贴片、信息流广告、底栏 Tab 强推的「短剧 / 好物」入口、个人中心「更多功能」</li>
+      <li><b>开屏根因改写</b>：冷启动第一个 JCE 响应（命令号 <b>129513</b>，全局广告配置包）里的 <b>splashConfig</b> 直接改写 22 个开关（splashAdClose=true、enableHotLaunchSplashAd=false、重试清零、摇一摇系数归零），并把 configId 年份推到 2099 防服务端覆盖</li>
+      <li><b>广告接口回空包</b>：<b>/com.tencent.qqlive.protocol.pb.adService/getAdDetail</b> 等 9 个 tRPC 接口直接返回合法空 tRPC 包，广告 SDK 配置下发（rdelivery sdkconfig/pull）直接拦截</li>
+      <li><b>QUIC 回落 + HTTPDNS</b>：i.video / iacc / iacc.rec / rdelivery / config.ab / l.qq.com（豁免 fairplay.l.qq.com 会员 DRM）及 tab / appcfg / cache.wuji 配置域名强制走 TCP；私有 HTTPDNS 119.29.29.98 拦截；广告投放/素材/旁路黑洞域名拦截；核心接口与 CDN 直连</li>
+      <li>视频流域名（svv / vv / tv6 / playproxy 等）只走直连、<b>不拦 QUIC</b>，首帧和拖动速度不受影响</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">和 iPad 版的区别</p>
+    <ul>
+      <li>手机版<b>不含 iPad 专属的 bypass.video.qq.com 通道及其脚本</b>，其余协议改写与规则一致</li>
+      <li>脚本全部随本页托管，<b>不依赖 GitHub / workbuddy</b></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">2 个开关（Loon → 插件 → 点进本插件）</p>
+    <div>
+      <span class="tag">协议净化</span>
+      <span class="tag">广告SDK配置拦截</span>
+    </div>
+    <ul style="margin-top:8px">
+      <li>都默认开。开屏还在时，先单独关掉「广告SDK配置拦截」再试一次，用来定位是哪条链路漏了</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">安装后自检</p>
+    <ul>
+      <li>把腾讯视频<b>从后台彻底划掉再打开</b>（配置是冷启动时读的，热启动不会重新拉），然后看 Loon 日志</li>
+      <li>搜 <b>ACTION jce:129513</b>，应能看到 <b>CHANGED=1</b>：全局广告配置里的开屏开关已被改写</li>
+      <li>搜 <b>ACTION emptyad:</b>，应能看到 tRPC 广告接口回空包；搜 <b>ACTION splash</b> 一次都不出现是正常的</li>
+      <li>如果开屏还在：把日志里 <b>txvideo / JCEVIEW / HOSTVIEW</b> 那几行发我，我按手机上的真实命令号补规则</li>
+      <li>按钮无反应时，复制上方地址到 Loon → 插件 → 右上角 + 手动添加</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+
+<script>
+  var PLUGIN = "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/phone/txvideo-phone.lpx";
+  var SCHEME = "loon://import?plugin=" + encodeURIComponent(PLUGIN);
+
+  document.getElementById("go").addEventListener("click", function () {
+    window.location.href = SCHEME;
+  });
+
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = PLUGIN;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制，去 Loon 粘贴"); }, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("已复制，去 Loon 粘贴"); }
+      catch (e) { toast("请长按上方地址复制"); }
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+<script type="text/plain" src="./txvideo-phone.lpx"></script>
+<script type="text/plain" src="./txvideo-phone.txt"></script>
+<script type="text/plain" src="./txvideoad.js"></script>
+</body>
+</html>

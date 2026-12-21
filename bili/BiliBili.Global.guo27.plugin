@@ -1,0 +1,98 @@
+#!name = BiliBili: 🌐 Global
+#!desc = 解锁港澳台番剧，追番页多一行港澳台榜单；评论区直连不绕代理；顶栏推荐置顶、直播后移/删除（启用顶栏时把「哔哩哔哩增强」放在本插件上面）。
+#!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/bili-loon.html
+#!author = VirgilClyne[https://github.com/VirgilClyne] + 郭工
+#!homepage = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/bili-loon.html
+#!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/icon.png
+#!tag = 🪐 Biliverse
+#!system = iOS,iPadOS,macOS,tvOS
+#!date = 2026-12-16 22:05:00
+#!version = 1.0.20
+#!system_version = 15
+#!loon_version = 3.5.1(983)
+
+[Argument]
+TopTabs = switch,true,tag=[顶栏] 推荐置顶,desc=开启后推荐置顶，并精简为推荐/热门/追番/影视/直播；需把「哔哩哔哩增强」放在本插件上面。
+LiveTab = select,"移到最后","删除","保持原样",tag=[顶栏] 直播标签,desc=推荐置顶后如何处理「直播」；默认移到最后，删除后顶栏不再显示直播。
+ForceHost = select,"1","0","2",tag=强制CDN主机名类型,desc=1=HTTP域名(推荐) 0=IP(不推荐) 2=HTTPS域名。
+# 关键：不要包含 CHN。脚本 pg() 会在可用地区里「随机」挑一个，
+# 一旦 CHN 也在列表里，港澳台番剧有概率被随机成大陆线路 → 报版权。
+# 去掉 CHN 后：港/台探测成功就走港台，失败则原样回落直连（国内正常播），实现自动二分。
+Locales = input,"CHN,HKG,TWN",tag=启用自动识别与分流功能的地区,desc=固定按中国大陆→中国香港→中国台湾探测；国内有效即直连，区域限制才切境外。
+# 四地区代理：点选，不用手输。候选取自你订阅里真实存在的策略组。
+Proxies.CHN = select,"DIRECT","香港手动策略","台湾手动策略","Nano Auto","全球手动策略",tag=[🇨🇳中国大陆] 代理策略名称,desc=保持 DIRECT。
+Proxies.HKG = select,"香港手动策略","台湾手动策略","Nano Auto","全球手动策略","DIRECT",tag=[🇭🇰中国香港] 代理策略名称,desc=探测与播放用的香港出口。若日志出现 locale: undefined 且 BenchmarkGroup 该组为 null，改选 Nano Auto 或具体香港节点。
+Proxies.MAC = select,"香港手动策略","台湾手动策略","Nano Auto","全球手动策略","DIRECT",tag=[🇲🇴中国澳门] 代理策略名称,desc=无澳门专属节点时用香港兜底。
+Proxies.TWN = select,"台湾手动策略","香港手动策略","Nano Auto","全球手动策略","DIRECT",tag=[🇹🇼中国台湾] 代理策略名称,desc=探测与播放用的台湾出口。
+LocaleTTL = select,"45","15","5","180",tag=[地区缓存] 判区缓存时效(分钟),desc=判区结果在这个时间内有效，用于跳过重复探测；评论区已改直连，不再受此值影响。
+Storage = select,"Argument","PersistentStore","database",tag=[储存] 配置类型,desc=选 Argument：插件参数直接生效；选 PersistentStore 时会被持久化里的旧配置覆盖。
+LogLevel = select,"INFO","OFF","ERROR","WARN","DEBUG","ALL",tag=[调试] 日志等级,desc=INFO 会输出 availableFetch/mutiFetch/locale 三行，足够判断判区是否成功。
+Nodes = select,"香港手动策略","台湾手动策略","全球手动策略","香港HK-HY2",tag=[排行榜] 用哪个节点拉港澳台库存,desc=只在后台重算榜单池时用；平时进追番页零请求。
+Interval = select,"1小时","30分钟","2小时","6小时","12小时","24小时","10分钟",tag=[排行榜] 后台多久刷新一次,desc=到期才重算；不到期定时任务直接退出，不发任何请求。
+Cards = select,"60","80","40","120",tag=[排行榜] 每个榜单放几部
+TabTitle = input,港澳台榜,tag=[排行榜] 榜单名字,desc=结尾的「榜」会自动去掉，最终显示成 港澳台·播放 / ·更新 / ·追番 / ·评分。
+
+[Rewrite]
+response if ${url} ~= /^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/Global(?:\?.*)?$/i then response.body.mock_file("json", "https://github.com/Biliverse/Global/releases/download/v0.9.3/BiliBili.Global.boxjs.json", 200) | response.header.set("X-PreferencePanes-Version", "0.9.3") | response.header.set("Cache-Control", "no-store")
+
+# ── 双十二活动（任意门 2026double12_info / buyComponentEvo_info）：请求阶段回空字典 ──
+request if ${url} ~= /\/pgc\/activity\/dokodemoDoor\/getEasy\/2026double12/i then reject_dict(200)
+
+# ── 顶栏：直接移植「哔哩哔哩增强」的 bilibili.tab.jq 结构，按开关选三份 jq ──
+response if ${TopTabs} == true && ${LiveTab} == "移到最后" && ${url} ~= /^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/resource\/show\/tab\/v2(?:\?.*)?$/i then response.json.jq_file("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/toptabs-last.jq")
+response if ${TopTabs} == true && ${LiveTab} == "删除" && ${url} ~= /^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/resource\/show\/tab\/v2(?:\?.*)?$/i then response.json.jq_file("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/toptabs-remove.jq")
+response if ${TopTabs} == true && ${LiveTab} == "保持原样" && ${url} ~= /^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/resource\/show\/tab\/v2(?:\?.*)?$/i then response.json.jq_file("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/toptabs-keep.jq")
+
+[Script]
+
+# ── 评论区：不再按番剧地区强制走港/台代理，改由系统规则直连。
+#    实测同一港澳台限定番剧（ep680670 / aid 473526433）的主评论与楼中楼从大陆直连均返回 code 0；
+#    之前强制走不稳定港线会在新建 h2 TLS 握手超时，导致看一会儿后回复层加载失败。──
+
+# ── 连接保活：App 的 h2 连接空闲 30–55 秒就被回收，点播放每次都要重新握手（冷 966ms / 热 400ms）。
+#    脚本自己的 $httpClient 与 App 隧道是两套连接池，替不了它预热，只能让 App 自己有请求走这条线。
+#    进度上报（几十字节、播放期间每 10–20 秒一次）跟线 → 整集播放期间连接都活着，下一集直接复用；
+#    启动时的未读数走港线 → 打开 App 后半分钟内点播放省掉握手。两条都只改出口，不改请求内容。
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.view\.v1\.View\/ViewProgress$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/keepalive.js?v=20261213b", {${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}}) with tag="BiliBili.Global.keepalive.progress", timeout=10
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.im\.v1\.im\/GetTotalUnread$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/keepalive.js?v=20261213b", {${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}}) with tag="BiliBili.Global.keepalive.warm", timeout=10
+
+# ── 番剧 / 播放：判区 + 取流 ──
+request if ${url} ~= /^https?:\/\/www\.bilibili\.com\/bangumi\/play\/(ss|ep)\d+\/?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.bangumi.play.html", requires_body=true, timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/view\/(v2\/app|web|pc)\/season\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.season.json", timeout=15
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.playerunite\.v1\.Player\/PlayViewUnite$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.playerunite.v1.Player.grpc", requires_body=true, binary_body_mode=true, timeout=15
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.pgc\.gateway\.player\.v2\.PlayURL\/PlayView$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.player.v2.PlayURL.grpc", requires_body=true, binary_body_mode=true, timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/player\/(api|web)\/playurl(\/html5)?\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.player.playurl.json", timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/player\/web\/v2\/playurl\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.player.v2.playurl.json", timeout=15
+
+# ── 搜索 ──
+request if ${url} ~= /^https?:\/\/search\.bilibili\.com\/all\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.search.html", timeout=15
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.polymer\.app\.search\.v1\.Search\/(SearchAll|SearchByType)$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.search.grpc", requires_body=true, binary_body_mode=true, timeout=15
+request if ${url} ~= /^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/search(\/type)?\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.search.app.json", timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/x\/web-interface\/wbi\/search\/(all\/v2|type)\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.search.wbi.json", timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/x\/web-interface\/search\/(all\/v2|type)\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.search.pc.json", timeout=15
+
+# ── 空间 ──
+request if ${url} ~= /^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/space\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.space.app.json", timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/x\/space\/wbi\/acc\/info\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.space.wbi.json", timeout=15
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/x\/space\/acc\/info\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/request.bundle.guo28.js?v=20261213b", {${ForceHost}, ${Locales}, ${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}, ${Storage}, ${LogLevel}}) with tag="BiliBili.Global.space.pc.json", timeout=15
+
+# ── 港澳台排行榜（原「港澳台目录」插件，合并进来）──
+# 全部走请求阶段自取 / 自合成响应：别人的响应体复写抢不到我们的槽位；
+# 榜单页整页体缓存 10 分钟，缓存命中时零网络请求、零 JSON 解析。
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/ogv\/page\/v2\/bangumi/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.page", timeout=30
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/season\/index\/result/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.idx", timeout=10
+request if ${url} ~= /^https?:\/\/(?:app|api|grpc)\.bili(bili\.com|api\.net)\/x\/vip\/gsm\/activity\/preload/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.vip", timeout=10
+
+# ── 开屏广告 / 追番页活动位：冷启动与开页即拉，请求阶段回空（双十二活动走这里）──
+request if ${url} ~= /^https?:\/\/app\.bilibili\.com\/x\/v2\/splash\/(show|list|brand\/list|event\/list2)(\?|$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.splash", timeout=10
+request if ${url} ~= /^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/web\/recommend\/activity/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.act", timeout=10
+cron "*/10 * * * *" then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/catalog.guo27.js?v=20261213c", {${Nodes}, ${Interval}, ${Cards}, ${TabTitle}}) with tag="BiliBili.Global.catalog.cron", timeout=200
+
+[Rule]
+# 视频 CDN 直连：版权判定在 PlayView 解析阶段已完成并签发 token，拉流无需绕行代理，
+# 否则 upos-hz-mirrorakam.akamaized.net 会命中 FINAL 走境外节点，受节点速率影响。
+DOMAIN-SUFFIX,akamaized.net,DIRECT
+
+[MitM]
+hostname = biliverse.github.io, www.bilibili.com, app.bilibili.com, app.biliapi.net, search.bilibili.com, api.bilibili.com, api.global.bilibili.com, api.biliapi.net, grpc.biliapi.net
+h2 = true

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BiliBili: 🌐 Global · 导入 Loon</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --line:#26303c;
+    --txt:#e6edf3; --sub:#8b98a5; --acc:#0a84ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;padding:28px 18px 40px;
+    background:radial-gradient(120% 80% at 50% 0%,#12233a 0%,var(--bg) 60%) no-repeat,var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    line-height:1.6;min-height:100vh;
+  }
+  .wrap{max-width:460px;margin:0 auto;}
+  .head{display:flex;align-items:center;gap:12px;margin:0 0 4px;}
+  .head img{width:44px;height:44px;border-radius:11px;flex:0 0 auto;}
+  .title{font-size:20px;font-weight:700;margin:0;letter-spacing:.2px;}
+  .subtitle{color:var(--sub);font-size:13px;margin:0 0 22px;}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:14px;
+  }
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;padding:15px 16px;border:0;border-radius:12px;
+    background:linear-gradient(180deg,#3b9bff,#0a6fe0);
+    color:#fff;font-size:16px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 8px 20px rgba(10,132,255,.28);
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{
+    background:transparent;color:var(--txt);border:1px solid var(--line);
+    box-shadow:none;font-weight:500;font-size:14px;margin-top:10px;
+  }
+  .linkbox{
+    margin-top:12px;padding:12px;border-radius:10px;background:#0b1017;
+    border:1px dashed var(--line);color:var(--sub);font-size:12px;
+    word-break:break-all;font-family:ui-monospace,Menlo,monospace;
+  }
+  .h{font-size:13px;font-weight:600;color:var(--txt);margin:0 0 10px;}
+  ul{margin:0;padding-left:18px;color:var(--sub);font-size:13px;}
+  li{margin-bottom:7px;}
+  li b{color:#cfd8e3;font-weight:600;}
+  .warn{border-color:#2b4a6b;background:#121a24;}
+  .ok{border-color:#24503a;background:#101c16;}
+  .bad{border-color:#5a3030;background:#1c1212;}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:#0a6fe0;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:.25s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  code{background:#0b1017;border:1px solid var(--line);border-radius:5px;padding:0 4px;
+    font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#cfd8e3;}
+  .num{color:#7ee787;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <img src="./icon.png" alt="BiliBili Global">
+    <h1 class="title">BiliBili: 🌐 Global</h1>
+  </div>
+  <p class="subtitle">港澳台番剧解锁 · 港澳台榜单 · 顶栏布局</p>
+
+  <div class="card">
+    <button class="btn" id="go">安装到 Loon</button>
+    <button class="btn ghost" id="copy">复制插件地址</button>
+    <div class="linkbox" id="url">__BASE__/BiliBili.Global.guo27.plugin</div>
+  </div>
+
+  <div class="card ok">
+    <p class="h">本次更新（1.0.20）</p>
+    <ul>
+      <li><b>修复「看一会儿后评论区回复层加载失败」</b>：评论接口不再强制走香港/台湾代理，改为直连。原逻辑会让评论请求新建港线 h2 连接，节点 TLS 握手超时后整条回复层失败。</li>
+      <li>播放取流仍按番剧地区走对应出口；1.0.19 的开屏/活动拦截与顶栏设置都保留。</li>
+      <li>更新后把 B站 从后台划掉重开。</li>
+    </div>
+
+  <div class="card">
+    <p class="h">选项怎么选</p>
+    <ul>
+      <li><b>Locales</b> 保持 <code>CHN,HKG,TWN</code>；<b>Proxies.CHN</b> 保持 <code>DIRECT</code></li>
+      <li><b>Proxies.HKG / TWN</b> 选香港 / 台湾节点组，<b>MAC</b> 用香港兜底；日志出现 <code>locale: undefined</code> 就改选具体节点</li>
+      <li><b>Storage</b> 选 <code>Argument</code>；<b>ForceHost</b> 保持 <code>1</code>；<b>LocaleTTL</b> 判区缓存分钟数（默认 45）</li>
+      <li><b>TopTabs</b> 开启推荐置顶；<b>LiveTab</b> 选直播移到最后、删除或保持原样</li>
+      <li><b>顶栏开关要用：「哔哩哔哩增强」必须排在本插件上面</b>（两个插件都改 tab/v2，Loon 按顺序执行，后执行的覆盖前面的）；广告规则仍由增强处理</li>
+      <li><b>Nodes / Interval / Cards / TabTitle</b>：排行榜用哪个节点拉库存、后台刷新间隔、每档张数、榜单名</li>
+      <li><b>LogLevel</b>：排查选 <code>INFO</code>，平时 <code>OFF</code></li>
+    </ul>
+  </div>
+
+  <div class="card bad">
+    <p class="h">导入后必做</p>
+    <ul>
+      <li>已装过：点这条 → <b>更新</b>，地址没变；没装过：点上方按钮安装</li>
+      <li><b>把「哔哩哔哩增强」拖到本插件上面</b>，顶栏才会按这里的设置走；增强的横幅/广告规则继续生效</li>
+      <li>如果把本插件放到增强上面，顶栏会以增强的 jq 为准，<b>TopTabs</b> 不生效</li>
+      <li>旧的「🌏 港澳台目录」插件删掉</li>
+      <li>B站 从后台划掉重开</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <p class="h">自检</p>
+    <ul>
+      <li>首页顶栏：推荐在第 1 位；后面是热门 / 追番 / 影视；直播在最后一位（或已按设置删除）</li>
+      <li>顶栏右侧只剩「消息」，底栏只剩首页 / 关注 / 我的</li>
+      <li>追番 → 热门排行榜有<b>港澳台·播放</b>；港澳台番剧能播、评论能出</li>
+      <li>异常把那几行日志发我：搜 <code>BiliBili.Global</code> 与 <code>JS Exception</code></li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+
+<script>
+  // 固定应用地址，写死避免无斜杠访问时被截断成 /app/
+  var PLUGIN = "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/BiliBili.Global.guo27.plugin?v=1.0.20";
+  var SCHEME = "loon://import?plugin=" + encodeURIComponent(PLUGIN);
+  document.getElementById("url").textContent = PLUGIN;
+
+  document.getElementById("go").addEventListener("click", function () {
+    window.location.href = SCHEME;
+  });
+
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = PLUGIN;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制，去 Loon 粘贴"); }, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("已复制，去 Loon 粘贴"); }
+      catch (e) { toast("请长按上方地址复制"); }
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+<script type="text/plain" src="./BiliBili.Global.guo27.plugin"></script>
+<script type="text/plain" src="./request.bundle.guo28.js"></script>
+<script type="text/plain" src="./catalog.guo27.js"></script>
+<script type="text/plain" src="./reply.policy.guo27.js"></script>
+<script type="text/plain" src="./keepalive.js"></script>
+<script type="text/plain" src="./toptabs-last.jq"></script>
+<script type="text/plain" src="./toptabs-remove.jq"></script>
+<script type="text/plain" src="./toptabs-keep.jq"></script>
+<!-- 旧版本还没更新时，它们的脚本地址不能 404 -->
+<script type="text/plain" src="./request.bundle.guo27.js"></script>
+<script type="text/plain" src="./BiliBili.Catalog.guo13.plugin"></script>
+<script type="text/plain" src="./catalog.guo13.js"></script>
+<script type="text/plain" src="./catalog.guo12.js"></script>
+</body>
+</html>

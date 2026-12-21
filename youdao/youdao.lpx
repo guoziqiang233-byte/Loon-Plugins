@@ -1,0 +1,41 @@
+#!name=网易有道词典去广告
+#!desc=去掉开屏、信息流广告与首页 AI 工具条、推广入口，保留查词翻译等核心功能。
+#!openUrl=https://apps.apple.com/app/id353115739
+#!author=可莉
+#!tag=去广告
+#!system=
+#!system_version=
+#!loon_version=3.5.1(998)
+#!homepage=https://hub.kelee.one
+#!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/YoudaoDict.png
+#!date=2026-12-11
+
+[Rule]
+DOMAIN,ad-sdk-config.youdao.com,REJECT
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/vip\/activity\/startup\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/vip\/activity\/retention\/configs\?/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/vip\/activity\/retention\/match\?/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/vip\/user\/paid\/guide\?/i then reject_dict(200)
+
+response if ${url} ~= /^https:\/\/dict\.youdao\.com\/homepage\/toolbar\//i then response.json.delete("data.vipTag")
+
+response if ${url} ~= /^https:\/\/dict\.youdao\.com\/homepage\/toolbar\/get\/v3/i then response.json.jq(".data.bigEntranceData.itemList = [] | .data.bigEntranceData.secondLevelItemList = []")
+
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/infoline\/toolbar\/data\/v4/i then reject_dict(200)
+
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/infoline\/category\/icons\/v4/i then reject_dict(200)
+
+request if ${url} ~= /^https:\/\/dict\.youdao\.com\/appapi\/appList\/get/i then reject_dict(200)
+
+response if ${url} ~= /^https:\/\/dict\.youdao\.com\/appapi\/userconfig/i then response.json.jq(".newui = false | .frame_adv_height = 0")
+
+response if ${url} ~= /^https:\/\/super-box-server\.youdao\.com\/v1\/func\/list/i then response.json.jq(".data |= map(select(.recommend != true))")
+
+request if ${url} ~= /^https:\/\/dict-agent-api-server\.youdao\.com\/api\/v1\/home\/config/i then reject_dict(200)
+
+response if ${url} ~= /^https:\/\/api-overmind\.youdao\.com\/openapi\/get\/luna\/dict\/dict_ios_abtest\/online\/all/i then response.json.jq(".data.value.configs.dictHomeStyle = {\"newHomeA\": [-1,0,1,2,3,4,5,6,7,8,9]} | .data.value.configs.ShowHomepage = {\"A\": [-1,0,1,2,3,4,5,6,7,8,9]} | .data.value.configs.ShowHomeTiles = {\"true\": [], \"false\": [-1,0,1,2,3,4,5,6,7,8,9]} | .data.value.configs.tileHome = {\"true\": [], \"false\": [-1,0,1,2,3,4,5,6,7,8,9]} | .data.value.configs.homeEntriesActive = {\"true\": [], \"false\": [-1,0,1,2,3,4,5,6,7,8,9]} | .data.value.configs.dictHomeKind = {\"chatAI\": []} | .data.value.configs.showpromo = {\"true\": []}")
+
+[MitM]
+hostname=dict.youdao.com, super-box-server.youdao.com, dict-agent-api-server.youdao.com, api-overmind.youdao.com

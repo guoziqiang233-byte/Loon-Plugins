@@ -1,0 +1,119 @@
+#!name=拼多多去广告
+#!desc=去掉开屏、首页横幅与底栏多余入口，个人页、订单页、聊天与物流页的推广一并清理。
+#!openUrl=https://apps.apple.com/app/id1044283059
+#!author=可莉 / ZenmoFeiShi / RuCu6 / kelv1n1n / Hey-sayiwanna
+#!tag=去广告
+#!system=iOS,iPadOS
+#!system_version=
+#!loon_version=3.5.1(998)
+#!homepage=https://hub.kelee.one
+#!icon=https://raw.githubusercontent.com/1607931186/Loon/main/Icon/App-Icon/Pinduoduo.png
+#!date=2026-12-11
+
+[Rule]
+# 只对拼多多自家域名阻断 QUIC：保证核心接口与广告接口回落 HTTPS/TCP，MITM 才能改写
+AND,((DOMAIN-SUFFIX,pinduoduo.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,yangkeduo.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,pinduoduo.net),(PROTOCOL,QUIC)),REJECT
+
+# Titan 私有长连接 / WebSocket 隧道（按域名直接阻断）
+DOMAIN,titan.pinduoduo.com,REJECT
+DOMAIN,titan-mt.pinduoduo.com,REJECT
+DOMAIN,titan.yangkeduo.com,REJECT
+DOMAIN,titan-a.pinduoduo.com,REJECT
+DOMAIN,titan-b.pinduoduo.com,REJECT
+DOMAIN,titan-c.pinduoduo.com,REJECT
+DOMAIN,titan-d.pinduoduo.com,REJECT
+DOMAIN,titan-im.pinduoduo.com,REJECT
+DOMAIN,titan-v2.pinduoduo.com,REJECT
+DOMAIN,titan-ws.pinduoduo.com,REJECT
+DOMAIN,titan-im.yangkeduo.com,REJECT
+DOMAIN,titan-mt.yangkeduo.com,REJECT
+DOMAIN,longlink.pinduoduo.com,REJECT
+DOMAIN,longlink.yangkeduo.com,REJECT
+DOMAIN,quic.pinduoduo.com,REJECT
+DOMAIN,api-ipv6.pinduoduo.com,REJECT
+DOMAIN,api-ipv6.yangkeduo.com,REJECT
+DOMAIN,xg.pinduoduo.com,REJECT
+DOMAIN,xg.yangkeduo.com,REJECT
+
+# 加密 HTTPDNS 调度与裸 IP 直连入口（朴素 IP 规则，只比目的 IP，无嵌套条件）
+IP-CIDR,114.110.96.6/32,REJECT,no-resolve
+IP-CIDR,114.110.98.2/32,REJECT,no-resolve
+IP-CIDR,114.110.98.3/32,REJECT,no-resolve
+IP-CIDR,101.35.204.35/32,REJECT,no-resolve
+IP-CIDR,101.35.212.35/32,REJECT,no-resolve
+IP-CIDR,81.69.130.131/32,REJECT,no-resolve
+IP-CIDR,81.69.130.121/32,REJECT,no-resolve
+IP-CIDR,121.5.84.85/32,REJECT,no-resolve
+
+# 裸 IP 明文隧道（URL 正则）
+URL-REGEX,^http:\/\/(?:[0-9]+\.){3}[0-9]+(?::[0-9]+)?\/ngrtt\/,REJECT
+URL-REGEX,^http:\/\/\[[0-9a-fA-F:]+\](?::[0-9]+)?\/ngrtt\/,REJECT
+URL-REGEX,^http:\/\/(?:[0-9]+\.){3}[0-9]+(?::[0-9]+)?(?:\/v?\d+)?\/d[0-9]+(?:\?|$),REJECT
+URL-REGEX,^http:\/\/\[[0-9a-fA-F:]+\](?::[0-9]+)?(?:\/v?\d+)?\/d[0-9]+(?:\?|$),REJECT
+
+# 埋点与 APM 性能日志（放行 cdl-1 / cdl-p2 组件包 CDN）
+DOMAIN,th.pinduoduo.com,REJECT
+DOMAIN,th-a.pinduoduo.com,REJECT
+DOMAIN,th-b.pinduoduo.com,REJECT
+DOMAIN,th.yangkeduo.com,REJECT
+DOMAIN,ta.pinduoduo.com,REJECT
+DOMAIN,ta-a.pinduoduo.com,REJECT
+DOMAIN,ta.yangkeduo.com,REJECT
+DOMAIN,abtk.pinduoduo.com,REJECT
+DOMAIN,apm.pinduoduo.com,REJECT
+DOMAIN,apm-a.pinduoduo.com,REJECT
+
+# 裸 IP 嵌套 AND 规则已在 2026-12-13 移除：iPhone 规则评估耗时高（p50 45ms/连接）且这些网段在实测流量中零命中
+AND,((URL-REGEX,^http:\/\/(?:[0-9]+\.){3}[0-9]+(?:\/v?\d+)?\/d\d?\?),(USER-AGENT,*pinduoduo*)),REJECT
+AND,((URL-REGEX,^http:\/\/\[[0-9a-fA-F:]+\](?:\/v?\d+)?\/d\d?\?),(USER-AGENT,*pinduoduo*)),REJECT
+
+# 第三方广告 SDK
+DOMAIN,sdk.1rtb.net,REJECT
+
+# 核心接口与静态资源直连
+DOMAIN-SUFFIX,pinduoduo.com,DIRECT
+DOMAIN-SUFFIX,pinduoduo.net,DIRECT
+DOMAIN-SUFFIX,yangkeduo.com,DIRECT
+DOMAIN-SUFFIX,pddpic.com,DIRECT
+DOMAIN-SUFFIX,pddugc.com,DIRECT
+
+[Rewrite]
+# 去掉条件请求头：服务端返回 304 时没有响应体，底栏改写就没机会执行，App 会继续用本地缓存的旧五栏
+^https?:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/(?:hub|config\/hub)(?:\?|$) header-del if-none-match If-None-Match if-modified-since If-Modified-Since
+# 全部原生 rewrite：命中即本地回空 JSON，不走脚本
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/cappuccino\/splash\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/search_hotquery\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/zaire_biz\/chat\/resource\/get_list_data\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/caterham\/v\d+\/query\/(?:new_chat_group|personal|my_order_group|order_express_group|order_detail_group|likes)(?:_elder)?\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/aristotle\/(?:unrated_order_for_unreceived_tab|query_order_list_tabs_element)\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/engels\/(?:reviews\/require\/append|wait\/receive\/review)\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/brand-olay\/goods_detail\/bybt_guide\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/oak\/integration\/render\/banner_popup\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/goods_detail_lego_pages\/get_config\/banner_popup\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/buffon\/nasus\/recommend\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/alexa\/goods\/back_up\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/phantom\/gbdbpdv\/extra\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/manufacturer\/cross\/shortcut\/list\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/tyrion\/arec_list\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/dunkirk\/liveactivity\/push\/create\/url\/report\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/growth\/nagato\/app\/index\/gather\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/light\/live_tab\/query\/live_red_dot\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/(?:aquarius|flow)\/hungary\/(?:window\/)?global\/ reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/social\/mall\/follow\/hot\/recommend\? reject-dict
+^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/leporis\/notification\/clear_tab_red_dot\? reject-dict
+^https?:\/\/m\.pinduoduo\.net\/(?:vlayer_tab_popup\.html|mhu_lucky_prefetch\.json) reject-dict
+
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/alexa\/homepage\/hub(?:\/[a-z0-9_]+)?(?:\?|$)/i then response.json.jq("try ((.. | objects | select(has(\"bottom_tabs\")) | .bottom_tabs) |= (map(select(((.link? // \"\")|tostring|test(\"index|chat_list|personal\")))) as $t | if ($t|length)>0 then $t else . end) | (.. | objects | select(has(\"buffer_bottom_tabs\")) | .buffer_bottom_tabs) |= (map(select(((.link? // \"\")|tostring|test(\"index|chat_list|personal\")))) as $t | if ($t|length)>0 then $t else . end) | (if (.result.all_top_opts?|type)==\"array\" then .result.all_top_opts |= map(del(.selected_image,.image,.height,.width)) else . end) | (if (.result.module_order?|type)==\"array\" then .result.module_order |= map(select((.module_name?==\"irregular_banner_dy\") or (.module_name?==\"irregular_banner\") or (.module_name?==\"ad_module\") or (.module_name?==\"icon_set\") or (.module_name?==\"timeline\") | not)) else . end)) catch .")
+# 首页配置轮询（每 6 秒一次）也可能带底栏配置，一并收敛
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/alexa\/homepage\/config\/hub(?:\?|$)/i then response.json.jq("try ((.. | objects | select(has(\"bottom_tabs\")) | .bottom_tabs) |= (map(select(((.link? // \"\")|tostring|test(\"index|chat_list|personal\")))) as $t | if ($t|length)>0 then $t else . end) | (.. | objects | select(has(\"buffer_bottom_tabs\")) | .buffer_bottom_tabs) |= (map(select(((.link? // \"\")|tostring|test(\"index|chat_list|personal\")))) as $t | if ($t|length)>0 then $t else . end)) catch .")
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/philo\/personal\/hub(?:\/[a-z0-9_]+)?\?/i then response.json.delete(["monthly_card_entrance", "personal_center_style_v2_vo", "icon_set.icons", "icon_set.top_personal_icons", "title_bar_items", "personal_banner"])
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/oak\/integration\/render\?/i then response.json.delete(["bottom_section_list", "ui.bottom_section", "ui.live_section.float_info"])
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/caterham\/v\d+\/query\/order_detail_group\?/i then response.json.delete(["goods_list"])
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/api\/aristotle\/order_list_v\d+\?/i then response.json.jq("(if (.orders?|type)==\"array\" then .orders |= map(if (.order_buttons?|type)==\"array\" then .order_buttons |= map(del(.order_growth_tip?)) else . end) else . end)")
+response if ${url} ~= /^https?:\/\/(?:api\.(?:pinduoduo|yangkeduo)\.com|(?:mobile\.yangkeduo\.com|m\.pinduoduo\.net)\/proxy\/api)\/search\?/i then response.json.delete(["expansion"])
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/order\/\d+-\d+\/shipping/i then response.json.delete(["shipping.banner_above_recommend"])
+
+[MitM]
+hostname=api.pinduoduo.com, api.yangkeduo.com, mobile.yangkeduo.com, m.pinduoduo.net

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>网易有道词典去广告 · 导入 Loon</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --line:#26303c;
+    --txt:#e6edf3; --sub:#8b98a5; --acc:#3ea6ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;padding:28px 18px 40px;
+    background:radial-gradient(120% 80% at 50% 0%,#1b2734 0%,var(--bg) 60%) no-repeat,var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    line-height:1.6;min-height:100vh;
+  }
+  .wrap{max-width:440px;margin:0 auto;}
+  .title{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.3px;}
+  .subtitle{color:var(--sub);font-size:13px;margin:0 0 22px;}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:14px;
+  }
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;padding:15px 16px;border:0;border-radius:12px;
+    background:linear-gradient(180deg,#4ab3ff,#2b8fe0);
+    color:#04121f;font-size:16px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 8px 20px rgba(62,166,255,.25);
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{
+    background:transparent;color:var(--txt);border:1px solid var(--line);
+    box-shadow:none;font-weight:500;font-size:14px;margin-top:10px;
+  }
+  .linkbox{
+    margin-top:12px;padding:12px;border-radius:10px;background:#0b1017;
+    border:1px dashed var(--line);color:var(--sub);font-size:12px;
+    word-break:break-all;font-family:ui-monospace,Menlo,monospace;
+  }
+  .h{font-size:13px;font-weight:600;color:var(--txt);margin:0 0 10px;}
+  ul{margin:0;padding-left:18px;color:var(--sub);font-size:13px;}
+  li{margin-bottom:7px;}
+  li b{color:#cfd8e3;font-weight:600;}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:#1f6feb;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:.25s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">网易有道词典去广告</h1>
+  <p class="subtitle">Loon 插件 · 地址固定，之后在 Loon 里点「更新」即可</p>
+  <div class="card">
+    <button class="btn" id="go">安装到 Loon</button>
+    <button class="btn ghost" id="copy">复制插件地址</button>
+    <div class="linkbox" id="url">https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx</div>
+  </div>
+  <div class="card">
+    <p class="h">它会处理什么</p>
+    <ul>
+      <li><b>开屏与推广</b>：开屏广告、弹窗、右上角推广、会员引导</li>
+      <li><b>首页 AI 工具条</b>：整排 AI 工具入口与底部「AI 模式」推广条</li>
+      <li><b>功能页图标</b>：AI 翻译、降重降 AI 等入口</li>
+      <li><b>保留</b>：查词、翻译、拍照翻译、文档翻译、单词本等正常功能</li>
+    </ul>
+  </div>
+  <div class="card">
+    <p class="h">安装注意</p>
+    <ul>
+      <li>Loon 3.5.1 及以上版本</li>
+      <li>只保留这一个有道词典插件</li>
+      <li>MitM 主机：dict.youdao.com、super-box-server.youdao.com、dict-agent-api-server.youdao.com</li>
+      <li>装好后从后台彻底关掉有道词典再打开</li>
+      <li>插件地址固定，更新直接在 Loon 里点「更新」</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+
+<script>
+  var PLUGIN = "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx";
+  var SCHEME = "loon://import?plugin=" + encodeURIComponent(PLUGIN);
+
+  document.getElementById("go").addEventListener("click", function () {
+    window.location.href = SCHEME;
+  });
+
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = PLUGIN;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制，去 Loon 粘贴"); }, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("已复制，去 Loon 粘贴"); }
+      catch (e) { toast("请长按上方地址复制"); }
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+
+<script type="text/plain" src="./plugin.lpx"></script>
+</body>
+</html>

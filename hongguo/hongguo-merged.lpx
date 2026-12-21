@@ -1,0 +1,72 @@
+#!name = 红果短剧去广告 · 合并增强版
+#!desc = 融合 hgdj.lpx 与 HongGuo Lite Plus，已消除 byteimg.com / zijieapi.com 两处冲突。纯域名层拦截，无需 MITM / 证书。
+#!author = merge by Guo / 来源 Tartarus2014 + Minis
+#!homepage = https://github.com/Tartarus2014/Loon-Script
+#!icon = https://raw.githubusercontent.com/Tartarus2014/For-own-use/refs/heads/master/Color/HongGuoDuanJu.png
+#!tag = 去广告,红果短剧,短剧
+#!loon_version = 3.2.4(787)
+#!date = 2026-12-16
+
+# ============================================================
+# 版本说明（2026-12-16 兼容修订）
+#   红果 App 校验证书，Loon 的 MITM 握手被系统直接拒绝（日志 certificate unknown）。
+#   上一版为做最高画质新增的 *.fqnovel.com 解密导致 App 核心接口全部失败，
+#   并触发「继续观看」跳转失败；最高画质脚本因此也从未执行。
+#   本版已撤回 Script / Rewrite / Mitm 与最高画质功能，只保留域名层拦截，
+#   红果流量不再经过 MITM，也不需要安装或信任证书。
+#
+# 安装：Loon → 配置 → 插件 → 添加远程插件 → 粘贴本文件 URL。
+#       若有旧红果插件（hgdj / hongguo-lite / 合并版）请先停用，不要同时开。
+# 验证：请求记录里广告域显示 REJECT；红果核心接口正常直连。
+#
+# 已知代价：金币 / 签到 / 看广告得奖励会失效（广告链路被拦的必然结果）。
+# ============================================================
+
+[Rule]
+
+# ── 红果专属域（来自 hgdj，plus 版缺失）──
+DOMAIN-SUFFIX,hongguoapp.com,REJECT
+DOMAIN-SUFFIX,hongguosdk.com,REJECT
+DOMAIN-KEYWORD,hongguo.ad,REJECT
+
+# ── 穿山甲 / Pangle 广告 SDK ──
+# 关键词一条覆盖 pangolin-sdk-toutiao / pangolin-dsp / api-access / log-api 全家
+DOMAIN-KEYWORD,pangolin,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao-b.com,REJECT
+DOMAIN-SUFFIX,ad.pangle.cn,REJECT
+DOMAIN-SUFFIX,ad.pangolin.cn,REJECT
+
+# ── 其他广告联盟入口（来自 hgdj）──
+DOMAIN-KEYWORD,ad-union-sdk,REJECT
+DOMAIN-KEYWORD,be-pack,REJECT
+
+# ── 广告素材签名域（p3/p6/p9-ad-sign.byteimg.com）──
+# 保留 REJECT；已删除 hgdj 的 byteimg.com 整域 DIRECT（否则本条被压制）
+DOMAIN-KEYWORD,-ad-sign.byteimg.com,REJECT
+
+# ── 广告落地页跳转 ──
+DOMAIN,zlink.ugsdk.cn,REJECT
+
+# ── 字节广告 API 子域（精确，不碰主域）──
+# 已删除 hgdj 的 zijieapi.com 整域 REJECT（误伤主 API，会导致红果异常）
+DOMAIN-REGEX,^ads[0-9]+-normal\.zijieapi\.com$,REJECT
+
+# ── 广告调度 TNC（来自 hgdj；决定广告位选片，不拦等于白拦素材）──
+DOMAIN-KEYWORD,tnc.snssdk,REJECT
+
+# ── 埋点 / 上报（对去广告帮助小，介意金币功能可整段删除）──
+DOMAIN,mon.toutiaocloud.net,REJECT
+DOMAIN,mon.toutiaocloud.com,REJECT
+DOMAIN,i.snssdk.com,REJECT
+DOMAIN,i-lq.snssdk.com,REJECT
+DOMAIN,is.snssdk.com,REJECT
+DOMAIN,is-lq.snssdk.com,REJECT
+DOMAIN-KEYWORD,applog.fqnovel.com,REJECT
+DOMAIN-KEYWORD,-misc.fqnovel.com,REJECT
+
+# ── 内容域直连（避免正常图片/视频加载异常）──
+# 注意：byteimg.com 不在此列，因为广告签名域同属该域，需保留 REJECT
+DOMAIN-SUFFIX,hongguo.com,DIRECT
+DOMAIN-SUFFIX,hongguo.douyin.com,DIRECT
+DOMAIN-SUFFIX,pstatp.com,DIRECT

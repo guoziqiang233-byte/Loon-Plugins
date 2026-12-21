@@ -1,0 +1,32 @@
+#!name = 彩云天气 Pro 精简
+#!desc = 干净版：去掉底栏天气助手、SVIP 引导卡、运营弹窗与地图/图片页广告；禁用 QUIC 避免 Wi-Fi 刷新失败。
+#!author = Guo
+#!openUrl = https://apps.apple.com/cn/app/id1067198688
+#!tag = 彩云天气,精简
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-18
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/ColorfulClouds.png
+
+[Argument]
+remove_weather_assistant = switch,true,tag=移除底栏天气助手,desc=把 A03 活动位里 name=aichat / type=tabbar 置为 feature=false
+remove_svip_cards = switch,true,tag=移除SVIP引导与邀请卡,desc=去掉 C01 的 guide_svip、invite_svip 引导卡片
+remove_popups = switch,true,tag=移除运营弹窗,desc=把 starplucker cypage 弹窗接口回空数据
+remove_map_ads = switch,true,tag=移除地图广告卡片,desc=过滤 starplucker /v3/config 里图片页与地图页的 AD 卡片
+
+[Rule]
+DOMAIN, ad.cyapi.cn, REJECT
+DOMAIN, abyss.cyapi.cn, REJECT
+DOMAIN, gather.colorfulclouds.net, REJECT
+
+# 禁用彩云相关 QUIC（HTTP/3）：部分 Wi-Fi 会丢弃 UDP/443，App 走 QUIC 时会卡住刷新；
+# 拒绝 QUIC 后强制回落 HTTP/2，同时确保 wrapper 的改写都能经过 MITM。
+AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,cyapi.cn)),REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,caiyunapp.com)),REJECT
+
+[Script]
+http-response ^https?:\/\/(?:wrapper\.cyapi\.cn\/v1\/activity|starplucker\.cyapi\.cn\/v[0-9]+\/(?:config\/cypage\/|config(?:\?|$))) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/caiyun/ColorfulCloudsPro.js?v=1.5.0, requires-body=true, timeout=10, argument=[{remove_weather_assistant},{remove_svip_cards},{remove_popups},{remove_map_ads}], tag=彩云天气精简
+
+[Mitm]
+# 只 MITM 可正常解密改写的两个域名；biz 域名有证书固定，保持直连不改写，
+# 避免再次出现 H2 MITM client disconnected 导致 Wi-Fi 刷新失败。
+hostname = wrapper.cyapi.cn, starplucker.cyapi.cn

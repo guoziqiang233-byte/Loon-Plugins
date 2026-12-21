@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>饿了么去广告 · 导入 Loon</title>
+<link rel="icon" href="./ele-icon.png">
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --line:#26303c;
+    --txt:#e6edf3; --sub:#8b98a5; --acc:#0085ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;padding:28px 18px 40px;
+    background:radial-gradient(120% 80% at 50% 0%,#0b2036 0%,var(--bg) 60%) no-repeat,var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    line-height:1.6;min-height:100vh;
+  }
+  .wrap{max-width:440px;margin:0 auto;}
+  .title{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.3px;}
+  .subtitle{color:var(--sub);font-size:13px;margin:0 0 22px;}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:14px;
+  }
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;padding:15px 16px;border:0;border-radius:12px;
+    background:linear-gradient(180deg,#33a6ff,#0077ff);
+    color:#001a33;font-size:16px;font-weight:700;font-family:inherit;
+    cursor:pointer;box-shadow:0 8px 20px rgba(0,119,255,.25);
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{
+    background:transparent;color:var(--txt);border:1px solid var(--line);
+    box-shadow:none;font-weight:500;font-size:14px;margin-top:10px;
+  }
+  .linkbox{
+    margin-top:12px;padding:12px;border-radius:10px;background:#0b1017;
+    border:1px dashed var(--line);color:var(--sub);font-size:12px;
+    word-break:break-all;font-family:ui-monospace,Menlo,monospace;
+  }
+  .h{font-size:13px;font-weight:600;color:var(--txt);margin:0 0 10px;}
+  ul{margin:0;padding-left:18px;color:var(--sub);font-size:13px;}
+  li{margin-bottom:7px;}
+  li b{color:#cfd8e3;font-weight:600;}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);
+    background:#0077ff;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:.25s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">饿了么去广告</h1>
+  <p class="subtitle">Loon 插件 · 只处理饿了么/淘宝闪购 · 地址固定，之后在 Loon 里点「更新」即可</p>
+  <div class="card">
+    <button class="btn" id="go">安装到 Loon</button>
+    <button class="btn ghost" id="copy">复制插件地址</button>
+    <div class="linkbox" id="url">https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-ele.lpx</div>
+  </div>
+  <div class="card">
+    <p class="h">会处理什么</p>
+    <ul>
+      <li><b>饿了么 / 淘宝闪购</b>：开屏、全局弹窗、首页金刚区角标与营销卡、信息流广告店、搜索热词、「我的」页会员横幅、消息页推广、订单页免单浮标与底部推荐</li>
+      <li><b>保留</b>：下单、支付、订单、地图、骑手、客服等正常功能</li>
+    </ul>
+  </div>
+  <div class="card">
+    <p class="h">选项怎么用</p>
+    <ul>
+      <li>打开饿了么 →「我的 → 全部功能 → 去广告设置」，里面是本地开关，改完立即生效、不联网</li>
+      <li><b>金刚区</b>：默认保留；可切「全保留 / 全隐藏 / 自定义」，自定义按名字勾选要留的入口</li>
+      <li><b>红包助手、悦享会员、搜索发现、我的关注</b>：默认去掉，想留就拨开</li>
+      <li><b>底栏 AI 点外卖</b>：开着本插件把饿了么卸载重装一次，中间就会变回「爆红包」</li>
+    </ul>
+  </div>
+  <div class="card">
+    <p class="h">导入后必做</p>
+    <ul>
+      <li>Loon 3.5.1 及以上，开启 MitM 并信任证书</li>
+      <li>先停用旧的「淘宝闪购去广告」插件，避免在同一个接口抢槽位</li>
+      <li>装好后从后台彻底关掉饿了么再打开</li>
+      <li>地址固定不变，以后更新直接在 Loon 里点「更新」</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+
+<script>
+  var PLUGIN = "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-ele.lpx";
+  var SCHEME = "loon://import?plugin=" + encodeURIComponent(PLUGIN);
+
+  document.getElementById("go").addEventListener("click", function () {
+    window.location.href = SCHEME;
+  });
+
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = PLUGIN;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制，去 Loon 粘贴"); }, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("已复制，去 Loon 粘贴"); }
+      catch (e) { toast("请长按上方地址复制"); }
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+
+<script type="text/plain" src="./taobao-ele.lpx"></script>
+<script type="text/plain" src="./taobaopure.js"></script>
+</body>
+</html>
