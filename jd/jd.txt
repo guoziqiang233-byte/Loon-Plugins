@@ -1,4 +1,4 @@
-#!name = 京东去广告与界面极致精简
+#!name = 京东去广告
 #!desc = 同时接管京东与京东外卖 App，去开屏、弹窗、首页营销图标与各页广告。可视化开关在京东「我的 → 设置 → 去广告设置」，也可直接在插件参数里改。
 #!author = Hey-sayiwanna；可莉 / RuCu6 / Maasea
 #!openUrl = https://apps.apple.com/app/id414245413

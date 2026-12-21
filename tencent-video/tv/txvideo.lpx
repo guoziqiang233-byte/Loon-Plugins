@@ -1,4 +1,4 @@
-#!name = 腾讯视频 HD 净化 · 合并版（iPad）
+#!name = 腾讯视频 HD 去广告（iPad）
 #!desc = 合并 TxvideoAD（Loon 原生，9.04.96 开屏/暂停/贴片/信息流 + 底栏 Tab）与 TencentVideoHD-iPad（iPad 私有通道 / HTTPDNS / QUIC 回落）；单文件单链接，脚本随本页托管
 #!author = ZenMoFeiShi / Hey-sayiwanna（上游）· 合并版
 #!homepage = https://github.com/ZenmoFeiShi/Qx

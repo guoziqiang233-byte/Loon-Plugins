@@ -1,4 +1,4 @@
-#!name = Grindr 去广告 + 分流
+#!name = Grindr 去广告
 #!desc = 拦截 Grindr 自有广告子域、第三方广告联盟与归因统计域名；主流量走 PROXY，由你在插件里选策略组。
 #!author = 郭工 / 阿桥
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ca/74/64/ca7464f7-c593-6abb-6974-0ee4285c976e/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg
