@@ -1202,13 +1202,16 @@
   }
 
   function readIntlSimpleSwitches() {
+    // 默认配置（2026-12-21 按 Qi 要求）：轻享版极简模式按钮全部关闭，仅开启「微博」。
+    // 「微博」项的 id 由 a=simple 设置页按标题识别后写入持久化（见下方 a=simple 处理），
+    // 在此之前全部为 0；存储键升 v2 使新默认对已装设备生效，之后手动拨动仍由持久化接管。
     const defaults = {
-      "1": 1, "32": 1, "5": 1, "29": 1, "8": 0, "2": 1, "28": 0, "6": 1, "7": 1,
-      "33": 1, "3": 1, "9": 1, "36": 1, "35": args.intl_msg_trends ? 1 : 0, "25": 0
+      "1": 0, "32": 0, "5": 0, "29": 0, "8": 0, "2": 0, "28": 0, "6": 0, "7": 0,
+      "33": 0, "3": 0, "9": 0, "36": 0, "35": 0, "25": 0
     };
     try {
       if (store && typeof store.read === "function") {
-        const raw = store.read("WeiboPure_IntlSimple_v1");
+        const raw = store.read("WeiboPure_IntlSimple_v2");
         if (raw && raw.length > 2) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object") {
@@ -1226,7 +1229,7 @@
   function writeIntlSimpleSwitches(sw) {
     try {
       if (store && typeof store.write === "function") {
-        store.write(JSON.stringify(sw), "WeiboPure_IntlSimple_v1");
+        store.write(JSON.stringify(sw), "WeiboPure_IntlSimple_v2");
       }
     } catch (_) {}
   }
@@ -1353,10 +1356,19 @@
           it.status = "10";
           it.img = "";
           const sid = String(it.id || "");
+          const rawTitle = String(it.title || "").trim();
           if (sid === "29") it.title = "我常看的人";
           else if (sid === "2") it.title = "榜单丨同城丨超话社区";
           else if (sid === "33") it.title = "我的（探索页丨趋势）";
-          if (sid in sw) it.content = sw[sid];
+          if (sid in sw) {
+            // 默认仅开启「微博」：首次进入设置页时按标题识别并持久化，之后以手动拨动为准
+            if (!sw.__weiboIdentified && rawTitle === "微博") {
+              sw[sid] = 1;
+              sw.__weiboIdentified = 1;
+              writeIntlSimpleSwitches(sw);
+            }
+            it.content = sw[sid];
+          }
         }
       }
       return true;
