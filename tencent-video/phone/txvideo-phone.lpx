@@ -5,7 +5,7 @@
 #!icon = https://raw.githubusercontent.com/dranklim/loon/main/assets/txvideo.png
 #!system = iOS
 #!loon_version = 3.5.1(983)
-#!date = 2026-12-16
+#!date = 2026-12-21
 #!tag = 去广告,净化,腾讯视频
 #!type = normal
 
@@ -133,4 +133,4 @@ response if ${binaryClean} == true && ${url} ~= /^https?:\/\/config\.ab\.qq\.com
 response if ${url} ~= /^https?:\/\/(?:tab\.video\.qq\.com|appcfg\.v\.qq\.com|cache\.wuji\.qq\.com)\// then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/phone/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-配置捕获", timeout=30
 
 [Mitm]
-hostname = i.video.qq.com, iacc.qq.com, iacc.rec.qq.com, config.ab.qq.com, rdelivery.qq.com, tab.video.qq.com, appcfg.v.qq.com, cache.wuji.qq.com, *.l.qq.com, -fairplay.l.qq.com
+hostname = dldir1.qq.com, i.video.qq.com, iacc.qq.com, iacc.rec.qq.com, config.ab.qq.com, rdelivery.qq.com, tab.video.qq.com, appcfg.v.qq.com, cache.wuji.qq.com, *.l.qq.com, -fairplay.l.qq.com
