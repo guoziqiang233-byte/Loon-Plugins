@@ -22,6 +22,7 @@
 | [有道词典去广告](youdao) | 去开屏/信息流/AI 工具条 | [`youdao.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx>) |
 
 | [Grindr 去广告 + 分流](grindr) | 广告/归因域名拦截，主流量走 PROXY 策略组 | [`Grindr_AdBlock.plugin`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin>) |
+| [叮咚买菜去广告 · 合并版](dingdong) | 开屏/弹窗/信息流/购物车VIP横条/我的页净化，ddxq.js 自托管 | [`dingdong.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/dingdong.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/dingdong.lpx>) |
 
 ## 使用说明
 - 点击「导入」链接唤起 Loon 安装；或复制插件文件 raw 链接，在 Loon「插件」中手动添加
