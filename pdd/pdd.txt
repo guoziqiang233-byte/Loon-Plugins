@@ -38,7 +38,9 @@ DOMAIN,xg.pinduoduo.com,REJECT
 DOMAIN,xg.yangkeduo.com,REJECT
 
 # 加密 HTTPDNS 调度与裸 IP 直连入口（朴素 IP 规则，只比目的 IP，无嵌套条件）
-IP-CIDR,114.110.96.0/23,REJECT,no-resolve
+IP-CIDR,114.110.96.6/32,REJECT,no-resolve
+IP-CIDR,114.110.98.2/32,REJECT,no-resolve
+IP-CIDR,114.110.98.3/32,REJECT,no-resolve
 IP-CIDR,101.35.204.35/32,REJECT,no-resolve
 IP-CIDR,101.35.212.35/32,REJECT,no-resolve
 IP-CIDR,81.69.130.131/32,REJECT,no-resolve
@@ -63,13 +65,19 @@ DOMAIN,abtk.pinduoduo.com,REJECT
 DOMAIN,apm.pinduoduo.com,REJECT
 DOMAIN,apm-a.pinduoduo.com,REJECT
 
+# 裸 IP 嵌套 AND 规则已在 2026-12-13 移除：iPhone 规则评估耗时高（p50 45ms/连接）且这些网段在实测流量中零命中
+AND,((URL-REGEX,^http:\/\/(?:[0-9]+\.){3}[0-9]+(?:\/v?\d+)?\/d\d?\?),(USER-AGENT,*pinduoduo*)),REJECT
+AND,((URL-REGEX,^http:\/\/\[[0-9a-fA-F:]+\](?:\/v?\d+)?\/d\d?\?),(USER-AGENT,*pinduoduo*)),REJECT
+
+# 第三方广告 SDK
+DOMAIN,sdk.1rtb.net,REJECT
+
 # 核心接口与静态资源直连
 DOMAIN-SUFFIX,pinduoduo.com,DIRECT
 DOMAIN-SUFFIX,pinduoduo.net,DIRECT
 DOMAIN-SUFFIX,yangkeduo.com,DIRECT
 DOMAIN-SUFFIX,pddpic.com,DIRECT
 DOMAIN-SUFFIX,pddugc.com,DIRECT
-DOMAIN,sdk.1rtb.net,REJECT
 
 [Rewrite]
 # 去掉条件请求头：服务端返回 304 时没有响应体，底栏改写就没机会执行，App 会继续用本地缓存的旧五栏
