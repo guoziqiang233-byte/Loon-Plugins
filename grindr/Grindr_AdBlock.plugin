@@ -1,0 +1,86 @@
+#!name = Grindr 去广告 + 分流
+#!desc = 拦截 Grindr 自有广告子域、第三方广告联盟与归因统计域名；主流量走 PROXY，由你在插件里选策略组。
+#!author = 郭工 / 阿桥
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ca/74/64/ca7464f7-c593-6abb-6974-0ee4285c976e/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg
+#!tag = 去广告,分流
+#!system = iOS,iPadOS,macOS
+#!date = 2026-12-11
+
+[Rule]
+# 广告拦截在前，分流在后；同段内先匹配者生效。
+# 绝不 REJECT 整个 grindr.com / grindr.mobi：登录、聊天、图片、语音都在这两个域上。
+# 插件规则只能用 DIRECT / REJECT 系列 / PROXY，自定义策略组名会导致整段规则失效。
+# 广告规则固定 REJECT；主流量用 PROXY，在 Loon → 配置 → 插件 → 本插件里选策略组。
+
+# ── 一、Grindr 自有广告与营销子域 ──
+DOMAIN-SUFFIX,clicks.grindr.com,REJECT
+DOMAIN-SUFFIX,adbuilder.grindr.com,REJECT
+DOMAIN-SUFFIX,yass.grindr.com,REJECT
+DOMAIN-SUFFIX,go.grindr.com,REJECT
+DOMAIN-SUFFIX,inbound.grindr.com,REJECT
+DOMAIN-SUFFIX,links.gayborhood.grindr.com,REJECT
+
+# ── 二、第三方广告联盟（变现 SDK）──
+DOMAIN-SUFFIX,doubleclick.net,REJECT
+DOMAIN-SUFFIX,googlesyndication.com,REJECT
+DOMAIN-SUFFIX,googleadservices.com,REJECT
+DOMAIN-SUFFIX,applovin.com,REJECT
+DOMAIN-SUFFIX,applvn.com,REJECT
+DOMAIN-SUFFIX,appl.vn,REJECT
+DOMAIN-SUFFIX,an.facebook.com,REJECT
+DOMAIN-SUFFIX,pangle.io,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
+DOMAIN-SUFFIX,unityads.unity3d.com,REJECT
+DOMAIN-SUFFIX,mediation.unity3d.com,REJECT
+DOMAIN-SUFFIX,ironsrc.com,REJECT
+DOMAIN-SUFFIX,supersonicads.com,REJECT
+DOMAIN-SUFFIX,vungle.com,REJECT
+DOMAIN-SUFFIX,liftoff.io,REJECT
+DOMAIN-SUFFIX,mintegral.com,REJECT
+DOMAIN-SUFFIX,inmobi.com,REJECT
+DOMAIN-SUFFIX,inmobicdn.net,REJECT
+DOMAIN-SUFFIX,fyber.com,REJECT
+DOMAIN-SUFFIX,inner-active.mobi,REJECT
+DOMAIN-SUFFIX,adcolony.com,REJECT
+DOMAIN-SUFFIX,smaato.net,REJECT
+DOMAIN-SUFFIX,criteo.com,REJECT
+DOMAIN-SUFFIX,criteo.net,REJECT
+DOMAIN-SUFFIX,pubmatic.com,REJECT
+DOMAIN-SUFFIX,rubiconproject.com,REJECT
+DOMAIN-SUFFIX,magnite.com,REJECT
+DOMAIN-SUFFIX,ogury.com,REJECT
+DOMAIN-SUFFIX,teads.tv,REJECT
+DOMAIN-SUFFIX,moloco.com,REJECT
+DOMAIN-SUFFIX,chartboost.com,REJECT
+DOMAIN-SUFFIX,appnext.com,REJECT
+DOMAIN-SUFFIX,amazon-adsystem.com,REJECT
+DOMAIN-SUFFIX,pubnative.net,REJECT
+DOMAIN,pubnative-assets.s3.amazonaws.com,REJECT
+DOMAIN-SUFFIX,verve.com,REJECT
+DOMAIN-SUFFIX,vervegroupinc.net,REJECT
+DOMAIN-SUFFIX,spadsync.com,REJECT
+DOMAIN-SUFFIX,bidmachine.io,REJECT
+DOMAIN-SUFFIX,everestop.io,REJECT
+DOMAIN-SUFFIX,blueduckredapple.com,REJECT
+DOMAIN-SUFFIX,appodeal.com,REJECT
+DOMAIN-SUFFIX,mtgglobals.com,REJECT
+DOMAIN-SUFFIX,doubleverify.com,REJECT
+DOMAIN-SUFFIX,mintegral.net,REJECT
+DOMAIN,admob-gmats.uc.r.appspot.com,REJECT
+
+# ── 三、归因与统计 ──
+DOMAIN-SUFFIX,adjust.com,REJECT
+DOMAIN-SUFFIX,appsflyer.com,REJECT
+DOMAIN-SUFFIX,kochava.com,REJECT
+DOMAIN-SUFFIX,mparticle.com,REJECT
+DOMAIN-SUFFIX,braze.com,REJECT
+DOMAIN-SUFFIX,app-measurement.com,REJECT
+DOMAIN-SUFFIX,google-analytics.com,REJECT
+DOMAIN-SUFFIX,amplitude.com,REJECT
+DOMAIN-SUFFIX,mixpanel.com,REJECT
+DOMAIN-SUFFIX,segment.io,REJECT
+
+# ── 四、主流量分流（PROXY = 由你在插件面板选策略组）──
+DOMAIN-SUFFIX,unity3d.com,PROXY
+DOMAIN-SUFFIX,grindr.mobi,PROXY
+DOMAIN-SUFFIX,grindr.com,PROXY

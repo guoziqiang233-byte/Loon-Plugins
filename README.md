@@ -20,6 +20,7 @@
 | [红果短剧 · 合并版](hongguo) | 去广告合并版 | [`hongguo-merged.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx>) |
 | [微信小程序去广告 · 扩充版](wx) | 79 个商户/小程序开关，js/ 下为各商户脚本 | [`wxmini.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/wx/wxmini.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/wx/wxmini.lpx>) |
 | [有道词典去广告](youdao) | 去开屏/信息流/AI 工具条 | [`youdao.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx>) |
+| [Grindr 去广告 + 分流](grindr) | 拦截自有广告子域/第三方广告联盟/归因统计，主流量 PROXY 策略组可选，纯规则无脚本 | [`Grindr_AdBlock.plugin`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin>) |
 
 ## 使用说明
 - 点击「导入」链接唤起 Loon 安装；或复制插件文件 raw 链接，在 Loon「插件」中手动添加
