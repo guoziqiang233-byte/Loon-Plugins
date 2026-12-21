@@ -1,0 +1,142 @@
+#!name = 腾讯视频 HD 净化 · 合并版（iPad）
+#!desc = 合并 TxvideoAD（Loon 原生，9.04.96 开屏/暂停/贴片/信息流 + 底栏 Tab）与 TencentVideoHD-iPad（iPad 私有通道 / HTTPDNS / QUIC 回落）；单文件单链接，脚本随本页托管
+#!author = ZenMoFeiShi / Hey-sayiwanna（上游）· 合并版
+#!homepage = https://github.com/ZenmoFeiShi/Qx
+#!icon = https://raw.githubusercontent.com/dranklim/loon/main/assets/txvideo.png
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(983)
+#!date = 2026-12-21
+#!tag = 去广告,净化,腾讯视频
+#!type = normal
+
+# ============================================================================
+# 合并说明（2026-12-11）
+#   主体：TxvideoAD（Loon 原生 v2 语法）。它的脚本针对 9.04.96 专门处理开屏——
+#         GetSplashPreload / GetSplashRealtimePoll 走「空配置覆盖缓存」，避免客户端
+#         回退到本地缓存的运营开屏素材；另含暂停/贴片/信息流广告、底栏 Tab 强推标签、
+#         个人中心「更多功能」。
+#   2026-12-11 补（开屏根因）：抓包里没有开屏接口请求，开屏由冷启动第一个 JCE 响应
+#         （命令号 129513，全局广告配置包）里的 splashConfig 决定。脚本现在直接改写
+#         该包内明文 JSON 的 22 个开屏开关（splashAdClose=true / enableHotLaunchSplashAd=false /
+#         重试次数清零 / 摇一摇系数归零），并把 configId 年份推到 2099 防止被服务端配置覆盖。
+#   补入：TencentVideoHD-iPad 的 iPad 专属部分——i.video / iacc / bypass / l.qq.com 的
+#         QUIC 回落（Loon 不解密 HTTP/3，不回落脚本就拿不到响应）、私有 HTTPDNS 与旁路
+#         黑洞域名拦截、bypass.video.qq.com 的二进制改写。
+#   冲突处理：
+#     1) l.qq.com 整段拦截会误伤 fairplay.l.qq.com（会员视频 DRM 授权），已显式豁免；
+#     2) iacc.rec.qq.com 一个上游要拦、一个要改写，这里保留改写（拦掉会少一条广告清洗链路）；
+#     3) 同一接口只挂一个脚本：i.video / iacc / iacc.rec / rdelivery / config.ab 走
+#        TxvideoAD 脚本，bypass 走 iPad 脚本，避免两个响应脚本互相压制；
+#     4) 视频流域名（svv / vv / tv6 / playproxy 等）只走 DIRECT，不拦 QUIC，播放速度不受影响。
+#   脚本全部随本页托管，不依赖 GitHub / workbuddy。
+# 要求：Loon 3.5.1(983)+，开启 MitM 并信任证书。
+# ============================================================================
+
+# 独立开关：出问题可单项关闭定位
+[Argument]
+binaryClean = switch,true,tag=协议净化,desc=开屏/暂停/贴片/信息流 tRPC+JCE 二进制改写（依赖脚本）
+sdkConfig = switch,true,tag=广告SDK配置拦截,desc=直接拦截 rdelivery 广告配置下发（sdkconfig/get + config/pull），阻断后客户端拿不到广告编排
+
+[Rule]
+# ── QUIC 强制回落：这些接口一旦走 HTTP/3 就完全绕过 MitM 与脚本 ──
+AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,iacc.rec.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,bypass.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com))),(PROTOCOL,QUIC)),REJECT
+AND,((PROTOCOL,QUIC),(OR,((DOMAIN,tab.video.qq.com),(DOMAIN,appcfg.v.qq.com),(DOMAIN,cache.wuji.qq.com)))),REJECT
+
+# ── 腾讯私有 HTTPDNS（119.29.29.98）──
+IP-CIDR,119.29.29.98/32,REJECT,no-resolve
+
+# ── 广告投放 / 素材 / 上报域名（纯广告，无正常业务）──
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN,pgdt.qq.com,REJECT
+DOMAIN,mi.gdt.qq.com,REJECT
+DOMAIN,pgdt.gtimg.cn,REJECT
+DOMAIN,adsmind.gdtimg.com,REJECT
+DOMAIN,info4.video.qq.com,REJECT
+DOMAIN,info6.video.qq.com,REJECT
+DOMAIN,ios.video.mpush.qq.com,REJECT
+DOMAIN,otheve.beacon.qq.com,REJECT
+DOMAIN,tpns.qq.com,REJECT
+DOMAIN,adss.video.qq.com,REJECT
+DOMAIN,sec.video.qq.com,REJECT
+# 9.04.96 冷启动开屏期新增（GEOIP 直连漏网、非标准端口长连接）
+DOMAIN,v.terrific.qq.com,REJECT
+DOMAIN,oth.eve.mdt.qq.com,REJECT
+DOMAIN,api6.poll.video.qq.com,REJECT
+DOMAIN,tytx.m.cn.miaozhen.com,REJECT
+
+# ── l.qq.com 整段拦截（暂停/贴片广告兜底域名），显式豁免 fairplay.l.qq.com 会员 DRM ──
+AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com)))),REJECT
+
+# ── 私有旁路调度 / 超时黑洞域名 ──
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,tacc.video.qq.com,REJECT
+DOMAIN,v6-accvideo.wns.qq.com,REJECT
+DOMAIN,accvideo.wns.qq.com,REJECT
+DOMAIN,disp-qryapi.3g.qq.com,REJECT
+DOMAIN,omgid.qq.com,REJECT
+DOMAIN,apd-pcdnvodstat.teg.tencent-cloud.net,REJECT
+DOMAIN,trace.inlong.qq.com,REJECT
+
+# ── 核心接口、鉴权起播与流媒体 CDN 直连（不走代理，避免起播变慢）──
+DOMAIN,i.video.qq.com,DIRECT
+DOMAIN,iacc.qq.com,DIRECT
+DOMAIN,iacc.rec.qq.com,DIRECT
+DOMAIN,bypass.video.qq.com,DIRECT
+DOMAIN,rdelivery.qq.com,DIRECT
+DOMAIN,config.ab.qq.com,DIRECT
+DOMAIN,svv.video.qq.com,DIRECT
+DOMAIN,vv.video.qq.com,DIRECT
+DOMAIN,vv6.video.qq.com,DIRECT
+DOMAIN,h5vv.video.qq.com,DIRECT
+DOMAIN,defaultts.tc.qq.com,DIRECT
+DOMAIN,ltscsy.qq.com,DIRECT
+DOMAIN,vip.video.qq.com,DIRECT
+DOMAIN,film.video.qq.com,DIRECT
+DOMAIN,v.qq.com,DIRECT
+DOMAIN,dm.video.qq.com,DIRECT
+DOMAIN,tab.video.qq.com,DIRECT
+DOMAIN,appcfg.v.qq.com,DIRECT
+DOMAIN,tv6.video.qq.com,DIRECT
+DOMAIN,tv6.ott.video.qq.com,DIRECT
+DOMAIN,vv6.play.ott.video.qq.com,DIRECT
+DOMAIN,playproxy.video.qq.com,DIRECT
+DOMAIN,persist-conn.video.qq.com,DIRECT
+DOMAIN,cache.wuji.qq.com,DIRECT
+DOMAIN,api.wuji.qq.com,DIRECT
+DOMAIN,vmall.gtimg.com,DIRECT
+DOMAIN,vpic.cms.qq.com,DIRECT
+DOMAIN,beacon.cdn.qq.com,DIRECT
+DOMAIN,galileotelemetry.tencent.com,DIRECT
+
+[Rewrite]
+# ---- 素材层掐断：让开屏广告素材根本下载不到（即使本地缓存过期/被清也不再拉取）----
+request if ${url} ~= /^https?:\/\/dldir1\.qq\.com\/qqmi\/video_ad\// then reject(200)
+# ---- GDT/广点通广告投放素材与上报（开屏兜底链路）----
+request if ${url} ~= /^https?:\/\/(?:[a-z0-9.-]+\.)?gdt\.qq\.com\// then reject(200)
+# ---- 广告 SDK 配置下发掐断：rdelivery 的 sdkconfig/get 与 config/pull（响应是 cipher_text 加密的，脚本改字段无效）----
+request if ${sdkConfig} == true && ${url} ~= /^https?:\/\/rdelivery\.qq\.com\/(?:v1\/sdkconfig\/get|v2\/config\/get|v3\/config\/pull)(?:\?.*)?$/ then reject(200)
+# ---- 明文 HTTPDNS 直接断开；暂停/贴片广告 HTTP 兜底域名本地 0ms 返回空 JSON（严格豁免 fairplay.l.qq.com）----
+^http:\/\/119\.29\.29\.98(?::[0-9]+)?\/ reject
+^https?:\/\/(?!fairplay\.)[^\/]+\.l\.qq\.com\/ reject-dict
+
+# 二进制协议改写：全部启用 binary_body_mode，避免 UTF-8 解码崩溃
+[Script]
+request if ${binaryClean} == true && ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-请求净化", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-响应净化", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE广告", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.rec\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE回源", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/rdelivery\.qq\.com\/v[13]\/(?:sdkconfig\/get|config\/pull)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-广告SDK配置", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-AB配置", timeout=30
+# iPad 专属：bypass.video.qq.com 走 iPad 版脚本（TxvideoAD 没有覆盖这个域名）
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/bypass\.video\.qq\.com\/[^?]*(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideohd.js?v=20261212") with requires_body=true, binary_body_mode=true, tag="腾讯视频HD-bypass", timeout=30
+# QUIC 回落后的配置域名：脚本只记录内容、不改数据（HOSTVIEW），用来定位底栏/Tab 广告字段
+response if ${url} ~= /^https?:\/\/(?:tab\.video\.qq\.com|appcfg\.v\.qq\.com|cache\.wuji\.qq\.com)\// then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-配置捕获", timeout=30
+
+[Mitm]
+hostname = dldir1.qq.com, i.video.qq.com, iacc.qq.com, iacc.rec.qq.com, bypass.video.qq.com, config.ab.qq.com, rdelivery.qq.com, tab.video.qq.com, appcfg.v.qq.com, cache.wuji.qq.com, *.l.qq.com, -fairplay.l.qq.com
