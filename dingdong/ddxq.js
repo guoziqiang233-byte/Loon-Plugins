@@ -16,9 +16,10 @@
     var data = obj.data;
 
     if (url.indexOf("/homeApi/bottomNavi") !== -1) {
-      // 底栏：删广告 id 与「吃什么」AI 入口
+      // 底栏：删「吃什么」AI 入口。2026-12-21 第二步测试：不再删
+      // data.adId，验证中间页「叮咚超市/新鲜零食」空白是否由此导致
       if (data && typeof data === "object") {
-        if (data.adId) delete data.adId;
+        // if (data.adId) delete data.adId; // 测试中保留，勿删
         if (Array.isArray(data.bottom_list)) {
           data.bottom_list = data.bottom_list.filter(function (item) {
             return !item || item.type !== "eatwhat";
