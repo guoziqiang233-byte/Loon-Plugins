@@ -1,3 +1,4 @@
+try {
 let obj = JSON.parse($response.body);
 obj.data.config = JSON.stringify(JSON.parse(obj.data.config).filter(item => !item.id.includes("13502ede-f5fd-4d5c-90f5-f2454a30fda0")));
 obj.data.config = JSON.stringify(JSON.parse(obj.data.config).filter(item => !item.id.includes("c1caaf62-e91d-4040-b533-dab39c0fec13")));
@@ -8,3 +9,4 @@ obj.data.config = JSON.stringify(JSON.parse(obj.data.config).filter(item => !ite
 obj.data.config = JSON.stringify(JSON.parse(obj.data.config).filter(item => !item.id.includes("0ba6a615-b7e9-48aa-afe7-329635385f2c")));
 obj.data.config = JSON.stringify(JSON.parse(obj.data.config).filter(item => !item.id.includes("a11b0e7d-a162-4802-ac71-21d98e8adddf")));
 $done({body: JSON.stringify(obj)});
+} catch (e) { $done({}); }

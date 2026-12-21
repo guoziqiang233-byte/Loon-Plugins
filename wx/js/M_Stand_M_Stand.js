@@ -1,3 +1,4 @@
+try {
 let obj=JSON.parse($response.body);
 delete obj.data.homeNewsAdv.jumpValue ;
 delete obj.data.homeDineInAdv ;
@@ -13,3 +14,4 @@ delete obj.data.homeCouponAdv ;
 delete obj.data.homeCompanyAdv ;
 delete obj.data.homeDeliveryAdv ;
 $done({body: JSON.stringify(obj)});
+} catch (e) { $done({}); }
