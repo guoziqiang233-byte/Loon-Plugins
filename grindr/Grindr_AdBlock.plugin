@@ -4,7 +4,7 @@
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ca/74/64/ca7464f7-c593-6abb-6974-0ee4285c976e/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg
 #!tag = 去广告,分流
 #!system = iOS,iPadOS,macOS
-#!date = 2026-12-11
+#!date = 2026-12-21
 
 [Rule]
 # 广告拦截在前，分流在后；同段内先匹配者生效。
