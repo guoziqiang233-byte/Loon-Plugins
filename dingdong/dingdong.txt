@@ -17,9 +17,9 @@
 #     1) queryMyPage 不再整页回空，改脚本净化（保留我的页）；
 #     2) 补 cart/vipGuide（日志 68 次，可莉版漏拦的购物车VIP横条）、
 #        gw.api 我的页VIP栏、queryMyPagePopup；
-#     3) advert/ 与 getHomeAdPop 由 plain reject 改 reject-dict：
-#        plain reject 断连接后 App 反复重试（日志 advert/ 18 分钟 29 次），
-#        回空字典让 App 认为无广告、正常走完流程，减少卡顿与重试；
+#     3) advert/ 与 getHomeAdPop 不用 plain reject（断连接后 App 反复重试，
+#        日志 advert/ 18 分钟 29 次）；广告接口统一由 ddxq-empty.js
+#        返回完整成功信封回空（reject-dict 回 {} 会弹网络未连接提示）；
 #     4) homeFlowDetail 不再 jq walk 全响应递归，改脚本按条目过滤。
 #   脚本自托管 dingdong/ddxq.js（源自 zirawell ddxq.js，加异常透传保护），
 #   不引用上游 raw，防上游变动；上游更新经每周巡检合并。
@@ -36,38 +36,9 @@ DOMAIN,rttrack.ddxq.mobi,REJECT
 # HTTPDNS（腾讯云 119.29.29.x 的 /d 查询，防裸 IP 绕过；只拒该路径）
 ^https?:\/\/119\.29\.29\.\d+\/d reject-200
 
-# 开屏广告（reject-dict 回空，避免 plain reject 触发重试）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/advert\/ reject-dict
-
-# 首页弹窗
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/getHomeAdPop reject-dict
-
-# 我的页弹窗
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/queryMyPagePopup reject-dict
-
-# 我的页 VIP 栏（gw.api，上游新增）
-^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising reject-dict
-
-# VIP 开通弹窗
-^https?:\/\/maicai\.api\.ddxq\.mobi\/vip\/getVipAd\/? reject-dict
-
-# 购物车顶部 VIP 横条（日志高频 68 次，可莉版漏拦；只拦横条接口，不碰 cart/index 等购物车功能）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/cart\/vipGuide reject-dict
-
-# 首页营销通知
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/marketingNotice\? reject-dict
-
-# 搜索热词/榜单（只拦推荐词，不碰搜索本身）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/search\/rollHotKeyword\? reject-dict
-^https?:\/\/maicai\.api\.ddxq\.mobi\/search\/rankingList\? reject-dict
-^https?:\/\/maicai\.api\.ddxq\.mobi\/search\/hotKeyword\? reject-dict
-
-# 购物车/订单页猜你喜欢（只拦推荐接口，不碰下单 order 功能接口）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/order\/getRecommend$ reject-dict
-
-# 我的页/首页猜你喜欢
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/userLike\? reject-dict
-^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/userLike\/flowData$ reject-dict
+# 广告接口回空已移至 [Script] 的 ddxq-empty.js（2026-12-21 修复）：
+# 原 13 条 reject-dict 回 {} 缺 success/code 信封，App 弹「网络未连接，
+# 请稍后重试」；改脚本返回完整成功信封，拦截接口集合与原 13 条等价。
 
 # 分类页广告位（只删 ad_info 字段，分类数据保留）
 ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/categoriesNewDetail\? response-body-json-del data.ad_info
@@ -80,6 +51,13 @@ DOMAIN,rttrack.ddxq.mobi,REJECT
 ^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
 
 [Script]
+# 广告接口回完整成功信封（替代原 13 条 reject-dict，接口集合等价：
+# advert/ 前缀、getHomeAdPop、queryMyPagePopup、getVipAd、cart/vipGuide、
+# marketingNotice?、search 三热词?、getRecommend$、userLike?、flowData$；
+# ? 与 $ 锚定与原规则一致，不扩大拦截范围）
+request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
+# 我的页 VIP 栏（gw.api，原 reject-dict 同样改信封回空）
+request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
 # 底栏 AI 入口 + 首页推荐流广告条目（脚本按条目过滤）
 response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 右下角 AI 入口
