@@ -16,14 +16,37 @@
     var data = obj.data;
 
     if (url.indexOf("/homeApi/bottomNavi") !== -1) {
-      // 底栏：删「吃什么」AI 入口。2026-12-21 第二步测试：不再删
-      // data.adId，验证中间页「叮咚超市/新鲜零食」空白是否由此导致
+      // 底栏：删「吃什么」AI 入口与中间「叮咚超市/新鲜零食」标签
+      // （2026-12-21 Qi 决定：advert/adId 两轮实测均排除后不再逐个测，
+      //   直接删中间标签，只留首页/分类/购物车/我的四项；
+      //   data.adId 保留不删——已实测与空白无关，勿带回旧版删除）
+      // 删法（字段名未知、中间项会动态改名）：
+      //   四项都能按 name/title 精确识别时走白名单，只留四项，
+      //   中间项改成任何名字都会被删；识别不全时退回黑名单
+      //   （type=eatwhat 或 name/title 含叮咚超市/新鲜零食），
+      //   避免字段对不上时误删核心项。
       if (data && typeof data === "object") {
-        // if (data.adId) delete data.adId; // 测试中保留，勿删
         if (Array.isArray(data.bottom_list)) {
-          data.bottom_list = data.bottom_list.filter(function (item) {
-            return !item || item.type !== "eatwhat";
-          });
+          var keepNames = { "首页": 1, "分类": 1, "购物车": 1, "我的": 1 };
+          var isKeep = function (item) {
+            if (!item || typeof item !== "object") return false;
+            return !!(keepNames[item.name] || keepNames[item.title]);
+          };
+          var keepCount = data.bottom_list.filter(isKeep).length;
+          if (keepCount >= 4) {
+            data.bottom_list = data.bottom_list.filter(isKeep);
+          } else {
+            data.bottom_list = data.bottom_list.filter(function (item) {
+              if (!item || typeof item !== "object") return true;
+              if (isKeep(item)) return true;
+              if (item.type === "eatwhat") return false;
+              var name = typeof item.name === "string" ? item.name : "";
+              var title = typeof item.title === "string" ? item.title : "";
+              if (name.indexOf("叮咚超市") !== -1 || name.indexOf("新鲜零食") !== -1) return false;
+              if (title.indexOf("叮咚超市") !== -1 || title.indexOf("新鲜零食") !== -1) return false;
+              return true;
+            });
+          }
         }
       }
     } else if (url.indexOf("/homeApi/homeFlowDetail") !== -1) {
