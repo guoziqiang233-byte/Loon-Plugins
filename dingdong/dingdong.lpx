@@ -74,7 +74,10 @@ request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\
 response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221e") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 
 [MitM]
-# 2026-12-22 单变量定性：user.api 移出 MITM（登录接口 auth/login/direct 不解密；
-# 关插件疯抢正常、埋点放行无效后测此项。代价：queryMyPage 在 user.api，
-# 我的页净化暂时失效，定性后再决定取舍）
-hostname=119.29.29.*, maicai.api.ddxq.mobi, gw.api.ddxq.mobi
+# 2026-12-22 单变量定性4：停 maicai 响应净化版 bd491b1 实测疯抢仍掉线
+# （17:20 日志响应脚本命中0、maicai MITM 仍命中），本版把
+# maicai.api.ddxq.mobi 移出 MITM（疯抢登录链路 panic/checkLogin 不解密），
+# 保留 gw MITM、ddfs REJECT、埋点放行、user.api 不解密。
+# 代价：advert 等回空与全部 maicai 净化失效，广告暂时回来。
+# 正常=maicai MITM 解密触发；仍掉=剩余 gw MITM/ddfs REJECT/HTTPDNS。
+hostname=119.29.29.*, gw.api.ddxq.mobi
