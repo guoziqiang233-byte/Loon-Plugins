@@ -5,7 +5,7 @@
 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/DingdongMaicai.png
 #!tag=去广告
 #!loon_version=3.2.4(787)
-#!date=2026-12-21
+#!date=2026-12-22
 
 # ============================================================
 # 合并说明（2026-12-21，依据 Qi 实机日志 20:43-21:27）
@@ -28,9 +28,9 @@
 
 [Rule]
 # 埋点/追踪与广告素材域（上游与可莉版一致）
-DOMAIN,trackercollect.ddxq.mobi,REJECT
+# 2026-12-22 放行 trackercollect（今日疯抢 H5 登录循环定性：风控埋点嫌疑，未证实）
 DOMAIN,ddfs-public.ddimg.mobi,REJECT
-DOMAIN,rttrack.ddxq.mobi,REJECT
+# 2026-12-22 放行 rttrack（同上）
 
 [Rewrite]
 # HTTPDNS（腾讯云 119.29.29.x 的 /d 查询，防裸 IP 绕过；只拒该路径）
