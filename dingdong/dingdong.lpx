@@ -1,11 +1,11 @@
-#!name=叮咚买菜去广告 · 合并版
+#!name=叮咚买菜去广告
 #!desc=移除开屏广告、首页弹窗、信息流广告、悬浮广告、购物车VIP横条、各页面购物推荐与AI入口，精简我的页面（保留页面本身）。
 #!author=Guo 合并 / 上游 zirawell(R-Store)、fmz200(wool_scripts Loon移植)、可莉合并版额外项
 #!homepage=https://github.com/zirawell/R-Store
 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/DingdongMaicai.png
 #!tag=去广告
 #!loon_version=3.2.4(787)
-#!date=2026-12-22
+#!date=2026-12-21
 
 # ============================================================
 # 合并说明（2026-12-21，依据 Qi 实机日志 20:43-21:27）
@@ -28,10 +28,12 @@
 
 [Rule]
 # 埋点/追踪与广告素材域（上游与可莉版一致）
-# 2026-12-22 放行 trackercollect（今日疯抢 H5 登录循环定性：风控埋点嫌疑，未证实）
-# 2026-12-22 全放行定性6：放行 ddfs-public（清仓折扣空页+疯抢定性）
+# 2026-12-22 继续放行埋点（风控嫌疑）
+# DOMAIN,trackercollect.ddxq.mobi,REJECT
+# 2026-12-22 继续放行 ddfs-public（清仓定性未排除）
 # DOMAIN,ddfs-public.ddimg.mobi,REJECT
-# 2026-12-22 放行 rttrack（同上）
+# 2026-12-22 继续放行埋点（风控嫌疑）
+# DOMAIN,rttrack.ddxq.mobi,REJECT
 
 [Rewrite]
 # HTTPDNS（腾讯云 119.29.29.x 的 /d 查询，防裸 IP 绕过；只拒该路径）
@@ -42,20 +44,16 @@
 # 请稍后重试」；改脚本返回完整成功信封，拦截接口集合与原 13 条等价。
 
 # 分类页广告位（只删 ad_info 字段，分类数据保留）
-# [定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/categoriesNewDetail\? response-body-json-del data.ad_info
+^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/categoriesNewDetail\? response-body-json-del data.ad_info
 
 # 首页顶部广告/悬浮窗/胶囊区（只删广告字段，首页数据保留）
-# [定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-del data.top_advert_data data.suspension
-# [定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-jq '.data.list |= map(select(has("capsule_freedom_zone") | not))'
+^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-del data.top_advert_data data.suspension
+^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-jq '.data.list |= map(select(has("capsule_freedom_zone") | not))'
 
 # 商品详情 AI 聊天入口（只删 chatEntry，商品信息保留）
-# [定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
+^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
 
 [Script]
-# 2026-12-22 单变量定性3：user.api 移出 MITM 后疯抢仍掉线（17:13 日志），
-# 本版保留 maicai MITM 解密、停用 maicai 全部响应净化（脚本+Rewrite），
-# 回空信封保留。代价：底栏中间标签/AI入口/首页流广告/分类ad_info/
-# 顶部广告/胶囊/chatEntry 暂时回来。正常=净化触发；仍掉=MITM解密本身。
 # 广告接口回完整成功信封（替代原 13 条 reject-dict；
 # advert/ 保持拦截（放行实测：开屏回来、中间页仍空白）；
 # data.adId 保持不删（恢复实测：中间页仍空白，与空白无关）。
@@ -64,30 +62,19 @@
 # advert/、getHomeAdPop、queryMyPagePopup、getVipAd、
 # cart/vipGuide、marketingNotice?、search 三热词?、getRecommend$、
 # userLike?、flowData$；? 与 $ 锚定不变，不扩大拦截范围）
-request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
+request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10
 # 我的页 VIP 栏（gw.api，原 reject-dict 同样改信封回空）
-request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261221b") with tag="叮咚买菜去广告", timeout=10
+request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10
 # 底栏中间标签/AI 入口 + 首页推荐流广告条目（脚本按条目过滤）
-# [定性停用] response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221e") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 右下角 AI 入口
-# [定性停用] response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221e") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 我的页净化（保留页面，只过滤营销栏/工具栏；替代可莉版整页回空）
-response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221e") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 
 [MitM]
-# 2026-12-22 单变量定性4：停 maicai 响应净化版 bd491b1 实测疯抢仍掉线
-# （17:20 日志响应脚本命中0、maicai MITM 仍命中），本版把
-# maicai.api.ddxq.mobi 移出 MITM（疯抢登录链路 panic/checkLogin 不解密），
-# 保留 gw MITM、ddfs REJECT、埋点放行、user.api 不解密。
-# 代价：advert 等回空与全部 maicai 净化失效，广告暂时回来。
-# 正常=maicai MITM 解密触发；仍掉=剩余 gw MITM/ddfs REJECT/HTTPDNS。
-# 2026-12-22 单变量定性5：maicai 移出 MITM 版 8bd68b6 实测疯抢仍掉线，
-# 本版把 gw.api.ddxq.mobi 移出 MITM，hostname 只剩 119.29.29.*，
-# 保留 ddfs-public REJECT、埋点放行、HTTPDNS rewrite。
-# 代价：gw VIP 广告栏回空失效（我的页 VIP 栏可能回来）。
-# 正常=gw MITM 解密触发；仍掉=下一变量 ddfs REJECT 放行，再下一 HTTPDNS。
-# 2026-12-22 全放行定性6：ddfs 放行后仅剩 HTTPDNS rewrite 生效，
-# maicai/gw/user 均不解密、回空净化均不生效。清仓+疯抢都正常=病灶在 MITM/ddfs；
-# 清仓仍空=服务端场景或其他插件。清仓 getClearanceConfig/listProductBySceneId 与
-# 疯抢 panic 接口永不拦截（现状本就不拦）。
-hostname=119.29.29.*
+# 2026-12-22 恢复版1：全放行定性6实测清仓+疯抢都正常，恢复去广告，
+# 但 gw.api 不解密（清仓接口在 gw，gw MITM 为首要嫌疑；代价 VIP 广告栏回空失效），
+# ddfs-public 与埋点继续放行。清仓 getClearanceConfig/listProductBySceneId、
+# 疯抢 panic 接口永不拦截。
+hostname=119.29.29.*, maicai.api.ddxq.mobi, user.api.ddxq.mobi
