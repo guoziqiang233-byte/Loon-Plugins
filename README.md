@@ -20,7 +20,7 @@
 | [红果短剧 · 合并版](hongguo) | 去广告合并版 | [`hongguo-merged.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/hongguo/hongguo-merged.lpx>) |
 | [微信小程序去广告 · 扩充版](wx) | 79 个商户/小程序开关，js/ 下为各商户脚本 | [`wxmini.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/wx/wxmini.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/wx/wxmini.lpx>) |
 | [有道词典去广告](youdao) | 去开屏/信息流/AI 工具条 | [`youdao.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youdao/youdao.lpx>) |
-| [芒果TV去广告](mango) | 开屏推广/信息流/播放页广告净化 + 会员解锁（原生重写，上游 zirawell / ZenmoFeiShi） | [`mango.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mango.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mango.lpx>) |
+| [芒果TV去广告](mango) | 开屏推广/信息流/播放页广告净化（原生重写，上游 zirawell 全量对齐） | [`mango.lpx`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mango.lpx) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mango.lpx>) |
 | [Grindr 去广告 + 分流](grindr) | 广告/归因域名拦截，主流量走 PROXY 策略组 | [`Grindr_AdBlock.plugin`](https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin) | [导入](<loon://import?plugin=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/grindr/Grindr_AdBlock.plugin>) |
 
 ## 使用说明

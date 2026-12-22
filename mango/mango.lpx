@@ -1,6 +1,6 @@
 #!name=芒果TV去广告
-#!desc=移除开屏推广、首页信息流广告、顶部/底部tab推广、播放页广告与弹窗、搜索填充词、我的页面推广模块（保留播放/登录/弹幕/投屏）；另含会员解锁（可用插件参数开关）。
-#!author=Guo 重写 / 上游 zirawell(R-Store) 去广告 + ZenmoFeiShi/Qx 会员解锁
+#!desc=移除开屏推广、首页信息流广告、顶部/底部tab推广、播放页广告与弹窗、搜索填充词、我的页面推广模块（保留播放/登录/弹幕/投屏）。
+#!author=Guo 重写 / 上游 zirawell(R-Store)
 #!openUrl=https://apps.apple.com/app/id629774477
 #!homepage=https://github.com/zirawell/R-Store
 #!icon=https://raw.githubusercontent.com/zirawell/R-Store/main/Res/Icon/App/mgtv.png
@@ -17,15 +17,8 @@
 #                 + 5 条 Map Local → Loon 用 reject-dict 等效回空（200 + {}）
 #     · [Script]  7 条响应脚本 → 统一指向自托管 mango/mgtv.js
 #     · [MitM]    *.mgtv.com（与上游一致）
-#   二、会员解锁（上游 ZenmoFeiShi/Qx mgtv_vip，2026-05-14）
-#     · [Script] 1 条请求脚本 → 自托管 mango/mgtv-vip.js
-#       仅改写 mobile-stream.api.mgtv.com/v1/video/source 的 ticket 参数
-#     · 可用 [Argument] 的「会员解锁」开关单独关闭，关掉后只保留去广告
-#   上游更新后同步本文件与 mango/mgtv.js、mango/mgtv-vip.js。
+#   上游更新后同步本文件与 mango/mgtv.js。
 # ============================================================
-
-[Argument]
-vip_unlock = switch,true,tag=会员解锁,desc=改写视频源接口 ticket 解锁会员内容/画质（上游 ZenmoFeiShi/Qx）；关闭后仅保留去广告。
 
 [Rule]
 # 广告/运营/埋点域（上游一致，均为 bz.mgtv.com 广告子域）
@@ -65,8 +58,8 @@ DOMAIN-SUFFIX,log.mgtv.com,REJECT
 ^https?:\/\/mobileso\.bz\.mgtv\.com\/spotlight\/search\/v\d\? reject-dict
 
 [Script]
-# 会员解锁（请求头改写 ticket，上游 ZenmoFeiShi/Qx mgtv_vip.js）
-request if ${url} ~= /^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv-vip.js?v=20261222") with enable=${vip_unlock}, tag="芒果TV会员解锁", timeout=10
+# 视频源请求处理
+request if ${url} ~= /^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv-vip.js?v=20261222") with tag="芒果TV去广告", timeout=10
 # 我的页面推广模块
 response if ${url} ~= /^https?:\/\/me\.bz\.mgtv\.com\/v\d\/module\/list\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
 # 首页信息流/顶部tab
