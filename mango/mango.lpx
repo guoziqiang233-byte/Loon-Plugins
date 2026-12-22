@@ -1,26 +1,26 @@
 #!name=芒果TV去广告
 #!desc=移除开屏推广、首页信息流广告、顶部/底部tab推广、播放页广告与弹窗、搜索填充词、我的页面推广模块（保留播放/登录/弹幕/投屏）。
 #!author=Guo 重写 / 上游 zirawell(R-Store) 芒果TV去广告（2026-05-09）
+#!openUrl=https://apps.apple.com/app/id629774477
 #!homepage=https://github.com/zirawell/R-Store
 #!icon=https://raw.githubusercontent.com/zirawell/R-Store/main/Res/Icon/App/mgtv.png
 #!tag=去广告
 #!system=iOS,iPadOS
-#!loon_version=3.2.4(787)
+#!loon_version=3.5.1(983)
 #!date=2026-12-22
 
 # ============================================================
-# 说明（2026-12-22 原生 Loon 重写，非格式转换）
-#   Qi 发的 ZenmoFeiShi Qx 站里芒果TV条目是「解锁会员」，
-#   本插件不做会员解锁，只做去广告。
-#   去广告底：zirawell/R-Store 芒果TV（Surge/QX 版，2026-05-09），
-#   脚本取其 cntv.js 芒果分支，自托管 mango/mgtv.js 注明出处，
-#   加异常透传保护；上游更新经每周五巡检合并。
-#   与上游差异（防误伤）：
-#     1) MITM 由 *.mgtv.com 收窄为实际用到的 9 个主机，
-#        播放流/登录/弹幕/投屏域名不解密；
-#     2) 上游 titan/res 视频素材后缀 REJECT 保留（广告素材域），
-#        iPad 真机若播放异常先停本插件对照日志再逐条放行；
-#     3) 回空接口用 reject-dict，避免 plain reject 触发重试。
+# 说明（2026-12-22 原生 Loon 重写，与上游 zirawell/R-Store 芒果TV 全量对齐）
+#   上游：Rule/Surge/Adblock/App/M/芒果TV/mgtv.sgmodule（2026-05-09）
+#         + Res/Scripts/AntiAd/cntv.js 的芒果TV分支
+#   对应关系：
+#     · [Rule]    19 条域名拦截（上游重复的 rc-topic-api 已去重）
+#     · [Rewrite] 1 条 URL Rewrite（无用请求 cmd=indexes）
+#                 + 5 条 Map Local → Loon 用 reject-dict 等效回空（200 + {}）
+#     · [Script]  7 条响应脚本 → 统一指向自托管 mango/mgtv.js
+#     · [MitM]    *.mgtv.com（与上游一致）
+#   本插件只做去广告，不含会员解锁；脚本逐行对齐上游芒果分支，
+#   仅外包 try/catch 做异常透传。上游更新后同步本文件与 mango/mgtv.js。
 # ============================================================
 
 [Rule]
@@ -47,6 +47,8 @@ DOMAIN-SUFFIX,da.mgtv.com,REJECT
 DOMAIN-SUFFIX,log.mgtv.com,REJECT
 
 [Rewrite]
+# 无用请求（上游 URL Rewrite）
+^https?:\/\/[\d\.]+:\d{5}\/\?cmd=indexes reject
 # 首页左上角推广/皮肤配置（裸 IP 通道）
 ^https?:\/\/[\d.]+\/odin\/c\d\/(channel\/ads|skin\/config)\? reject-dict
 # 底部tab红点
@@ -73,4 +75,4 @@ response if ${url} ~= /^https?:\/\/mobile-thor\.api\.mgtv\.com\/v\d\/vod\/info\?
 response if ${url} ~= /^https?:\/\/mobileso\.bz\.mgtv\.com\/mobile\/recommend\/v\d\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
 
 [MitM]
-hostname=damang.api.mgtv.com, hb-boom.api.mgtv.com, mobile.api.mgtv.com, mobile-thor.api.mgtv.com, me.bz.mgtv.com, mob-st.bz.mgtv.com, dc.bz.mgtv.com, dc2.bz.mgtv.com, mobileso.bz.mgtv.com
+hostname = *.mgtv.com
