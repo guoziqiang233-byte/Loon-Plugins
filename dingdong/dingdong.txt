@@ -29,7 +29,8 @@
 [Rule]
 # 埋点/追踪与广告素材域（上游与可莉版一致）
 # 2026-12-22 放行 trackercollect（今日疯抢 H5 登录循环定性：风控埋点嫌疑，未证实）
-DOMAIN,ddfs-public.ddimg.mobi,REJECT
+# 2026-12-22 全放行定性6：放行 ddfs-public（清仓折扣空页+疯抢定性）
+# DOMAIN,ddfs-public.ddimg.mobi,REJECT
 # 2026-12-22 放行 rttrack（同上）
 
 [Rewrite]
@@ -85,4 +86,8 @@ response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/ap
 # 保留 ddfs-public REJECT、埋点放行、HTTPDNS rewrite。
 # 代价：gw VIP 广告栏回空失效（我的页 VIP 栏可能回来）。
 # 正常=gw MITM 解密触发；仍掉=下一变量 ddfs REJECT 放行，再下一 HTTPDNS。
+# 2026-12-22 全放行定性6：ddfs 放行后仅剩 HTTPDNS rewrite 生效，
+# maicai/gw/user 均不解密、回空净化均不生效。清仓+疯抢都正常=病灶在 MITM/ddfs；
+# 清仓仍空=服务端场景或其他插件。清仓 getClearanceConfig/listProductBySceneId 与
+# 疯抢 panic 接口永不拦截（现状本就不拦）。
 hostname=119.29.29.*
