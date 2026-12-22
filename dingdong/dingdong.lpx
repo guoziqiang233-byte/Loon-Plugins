@@ -62,19 +62,21 @@
 # advert/、getHomeAdPop、queryMyPagePopup、getVipAd、
 # cart/vipGuide、marketingNotice?、search 三热词?、getRecommend$、
 # userLike?、flowData$；? 与 $ 锚定不变，不扩大拦截范围）
-request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10
+request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
 # 我的页 VIP 栏（gw.api，原 reject-dict 同样改信封回空）
-request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10
+request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
 # 底栏中间标签/AI 入口 + 首页推荐流广告条目（脚本按条目过滤）
-response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 右下角 AI 入口
-response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 我的页净化（保留页面，只过滤营销栏/工具栏；替代可莉版整页回空）
-response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222f") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 
 [MitM]
 # 2026-12-22 恢复版1：全放行定性6实测清仓+疯抢都正常，恢复去广告，
 # 但 gw.api 不解密（清仓接口在 gw，gw MITM 为首要嫌疑；代价 VIP 广告栏回空失效），
 # ddfs-public 与埋点继续放行。清仓 getClearanceConfig/listProductBySceneId、
 # 疯抢 panic 接口永不拦截。
-hostname=119.29.29.*, maicai.api.ddxq.mobi, user.api.ddxq.mobi
+# 2026-12-22 恢复版2：恢复版1清仓正常疯抢仍掉，user.api移出解密只留maicai
+# （代价我的页净化失效）。疯抢好=user解密触发；仍掉=maicai解密。
+hostname=119.29.29.*, maicai.api.ddxq.mobi
