@@ -70,4 +70,7 @@ response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i th
 response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261221e") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 
 [MitM]
-hostname=119.29.29.*, maicai.api.ddxq.mobi, gw.api.ddxq.mobi, user.api.ddxq.mobi
+# 2026-12-22 单变量定性：user.api 移出 MITM（登录接口 auth/login/direct 不解密；
+# 关插件疯抢正常、埋点放行无效后测此项。代价：queryMyPage 在 user.api，
+# 我的页净化暂时失效，定性后再决定取舍）
+hostname=119.29.29.*, maicai.api.ddxq.mobi, gw.api.ddxq.mobi
