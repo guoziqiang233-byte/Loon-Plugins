@@ -59,7 +59,7 @@ DOMAIN-SUFFIX,log.mgtv.com,REJECT
 
 [Script]
 # 视频源请求处理
-request if ${url} ~= /^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv-vip.js?v=20261222") with tag="芒果TV去广告", timeout=10
+request if ${url} ~= /^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv-vip.js?v=20261222b") with tag="芒果TV去广告", timeout=10
 # 我的页面推广模块
 response if ${url} ~= /^https?:\/\/me\.bz\.mgtv\.com\/v\d\/module\/list\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
 # 首页信息流/顶部tab
