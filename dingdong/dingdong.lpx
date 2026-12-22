@@ -37,21 +37,21 @@
 
 [Rewrite]
 # HTTPDNS（腾讯云 119.29.29.x 的 /d 查询，防裸 IP 绕过；只拒该路径）
-^https?:\/\/119\.29\.29\.\d+\/d reject-200
+# [裸MITM定性停用] ^https?:\/\/119\.29\.29\.\d+\/d reject-200
 
 # 广告接口回空已移至 [Script] 的 ddxq-empty.js（2026-12-21 修复）：
 # 原 13 条 reject-dict 回 {} 缺 success/code 信封，App 弹「网络未连接，
 # 请稍后重试」；改脚本返回完整成功信封，拦截接口集合与原 13 条等价。
 
 # 分类页广告位（只删 ad_info 字段，分类数据保留）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/categoriesNewDetail\? response-body-json-del data.ad_info
+# [裸MITM定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/categoriesNewDetail\? response-body-json-del data.ad_info
 
 # 首页顶部广告/悬浮窗/胶囊区（只删广告字段，首页数据保留）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-del data.top_advert_data data.suspension
-^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-jq '.data.list |= map(select(has("capsule_freedom_zone") | not))'
+# [裸MITM定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-del data.top_advert_data data.suspension
+# [裸MITM定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/newDetails\? response-body-json-jq '.data.list |= map(select(has("capsule_freedom_zone") | not))'
 
 # 商品详情 AI 聊天入口（只删 chatEntry，商品信息保留）
-^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
+# [裸MITM定性停用] ^https?:\/\/maicai\.api\.ddxq\.mobi\/guide-service\/productApi\/productDetail\/info\? response-body-json-del data.detail.chatEntry
 
 [Script]
 # 广告接口回完整成功信封（替代原 13 条 reject-dict；
@@ -62,15 +62,15 @@
 # advert/、getHomeAdPop、queryMyPagePopup、getVipAd、
 # cart/vipGuide、marketingNotice?、search 三热词?、getRecommend$、
 # userLike?、flowData$；? 与 $ 锚定不变，不扩大拦截范围）
-request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
+# [裸MITM定性停用] request if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/(advert\/|homeApi\/getHomeAdPop|homeApi\/queryMyPagePopup|vip\/getVipAd\/?|cart\/vipGuide|homeApi\/marketingNotice\?|search\/rollHotKeyword\?|search\/rankingList\?|search\/hotKeyword\?|order\/getRecommend$|homeApi\/userLike\?|guide-service\/userLike\/flowData$)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
 # 我的页 VIP 栏（gw.api，原 reject-dict 同样改信封回空）
-request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
+# [裸MITM定性停用] request if ${url} ~= /^https?:\/\/gw\.api\.ddxq\.mobi\/vip-app-service\/vip\/my\/page\/advertising/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq-empty.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10
 # 底栏中间标签/AI 入口 + 首页推荐流广告条目（脚本按条目过滤）
-response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+# [裸MITM定性停用] response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/homeApi\/(bottomNavi|homeFlowDetail)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 右下角 AI 入口
-response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+# [裸MITM定性停用] response if ${url} ~= /^https?:\/\/maicai\.api\.ddxq\.mobi\/tool\/getConfig/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 # 我的页净化（保留页面，只过滤营销栏/工具栏；替代可莉版整页回空）
-response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
+# [裸MITM定性停用] response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/api\/v\d\/user\/queryMyPage/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/dingdong/ddxq.js?v=20261222g") with tag="叮咚买菜去广告", timeout=10, requires_body=true
 
 [MitM]
 # 2026-12-22 恢复版1：全放行定性6实测清仓+疯抢都正常，恢复去广告，
@@ -79,4 +79,5 @@ response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/ap
 # 疯抢 panic 接口永不拦截。
 # 2026-12-22 恢复版2：恢复版1清仓正常疯抢仍掉，user.api移出解密只留maicai
 # （代价我的页净化失效）。疯抢好=user解密触发；仍掉=maicai解密。
-hostname=119.29.29.*, maicai.api.ddxq.mobi
+# 2026-12-22 纯裸MITM定性：只解密maicai，零规则零脚本零Rewrite
+hostname=maicai.api.ddxq.mobi
