@@ -1,0 +1,76 @@
+#!name=芒果TV去广告
+#!desc=移除开屏推广、首页信息流广告、顶部/底部tab推广、播放页广告与弹窗、搜索填充词、我的页面推广模块（保留播放/登录/弹幕/投屏）。
+#!author=Guo 重写 / 上游 zirawell(R-Store) 芒果TV去广告（2026-05-09）
+#!homepage=https://github.com/zirawell/R-Store
+#!icon=https://raw.githubusercontent.com/zirawell/R-Store/main/Res/Icon/App/mgtv.png
+#!tag=去广告
+#!system=iOS,iPadOS
+#!loon_version=3.2.4(787)
+#!date=2026-12-22
+
+# ============================================================
+# 说明（2026-12-22 原生 Loon 重写，非格式转换）
+#   Qi 发的 ZenmoFeiShi Qx 站里芒果TV条目是「解锁会员」，
+#   本插件不做会员解锁，只做去广告。
+#   去广告底：zirawell/R-Store 芒果TV（Surge/QX 版，2026-05-09），
+#   脚本取其 cntv.js 芒果分支，自托管 mango/mgtv.js 注明出处，
+#   加异常透传保护；上游更新经每周五巡检合并。
+#   与上游差异（防误伤）：
+#     1) MITM 由 *.mgtv.com 收窄为实际用到的 9 个主机，
+#        播放流/登录/弹幕/投屏域名不解密；
+#     2) 上游 titan/res 视频素材后缀 REJECT 保留（广告素材域），
+#        iPad 真机若播放异常先停本插件对照日志再逐条放行；
+#     3) 回空接口用 reject-dict，避免 plain reject 触发重试。
+# ============================================================
+
+[Rule]
+# 广告/运营/埋点域（上游一致，均为 bz.mgtv.com 广告子域）
+DOMAIN,credits.bz.mgtv.com,REJECT
+DOMAIN,credits2.bz.mgtv.com,REJECT
+DOMAIN,credits3.bz.mgtv.com,REJECT
+DOMAIN,dflow.bz.mgtv.com,REJECT
+DOMAIN,encounter.bz.mgtv.com,REJECT
+DOMAIN,floor.bz.mgtv.com,REJECT
+DOMAIN,layer.bz.mgtv.com,REJECT
+DOMAIN,vip.bz.mgtv.com,REJECT
+DOMAIN,mob.bz.mgtv.com,REJECT
+DOMAIN,rc-topic-api.bz.mgtv.com,REJECT
+DOMAIN,rprain.bz.mgtv.com,REJECT
+# 广告素材/日志域
+DOMAIN-SUFFIX,imgaliyun.res.mgtv.com,REJECT
+DOMAIN-SUFFIX,pcvideoaliyun.titan.mgtv.com,REJECT
+DOMAIN-SUFFIX,mobaliyun.res.mgtv.com,REJECT
+DOMAIN-SUFFIX,pcvideoyd.titan.mgtv.com,REJECT
+DOMAIN-SUFFIX,pcweb.v1.mgtv.com,REJECT
+DOMAIN-SUFFIX,cmop.mgtv.com,REJECT
+DOMAIN-SUFFIX,da.mgtv.com,REJECT
+DOMAIN-SUFFIX,log.mgtv.com,REJECT
+
+[Rewrite]
+# 首页左上角推广/皮肤配置（裸 IP 通道）
+^https?:\/\/[\d.]+\/odin\/c\d\/(channel\/ads|skin\/config)\? reject-dict
+# 底部tab红点
+^https?:\/\/damang\.api\.mgtv\.com\/station\/album\/red\/dot\? reject-dict
+# 播放器界面推广
+^https?:\/\/hb-boom\.api\.mgtv\.com\/release\/pullReleaseInfo reject-dict
+# 升级弹窗
+^https?:\/\/mobile\.api\.mgtv\.com\/v\d\/mobile\/checkUpdate\? reject-dict
+# 搜索框填充词
+^https?:\/\/mobileso\.bz\.mgtv\.com\/spotlight\/search\/v\d\? reject-dict
+
+[Script]
+# 我的页面推广模块
+response if ${url} ~= /^https?:\/\/me\.bz\.mgtv\.com\/v\d\/module\/list\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+# 首页信息流/顶部tab
+response if ${url} ~= /^https?:\/\/mob-st\.bz\.mgtv\.com\/odin\/c\d\/channel\/index\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/dc2?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/(index|vrsList)\/\w/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+# 底部tab推广开关
+response if ${url} ~= /^https?:\/\/mobile\.api\.mgtv\.com\/mobile\/config\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+# 播放详情页
+response if ${url} ~= /^https?:\/\/mobile\.api\.mgtv\.com\/v\d+\/video\/info\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https?:\/\/mobile-thor\.api\.mgtv\.com\/v\d\/vod\/info\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+# 搜索推荐词
+response if ${url} ~= /^https?:\/\/mobileso\.bz\.mgtv\.com\/mobile\/recommend\/v\d\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/mango/mgtv.js?v=20261222") with tag="芒果TV去广告", timeout=10, requires_body=true
+
+[MitM]
+hostname=damang.api.mgtv.com, hb-boom.api.mgtv.com, mobile.api.mgtv.com, mobile-thor.api.mgtv.com, me.bz.mgtv.com, mob-st.bz.mgtv.com, dc.bz.mgtv.com, dc2.bz.mgtv.com, mobileso.bz.mgtv.com
