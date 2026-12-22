@@ -80,4 +80,9 @@ response if ${url} ~= /^https?:\/\/user\.api\.ddxq\.mobi\/userportal-service\/ap
 # 保留 gw MITM、ddfs REJECT、埋点放行、user.api 不解密。
 # 代价：advert 等回空与全部 maicai 净化失效，广告暂时回来。
 # 正常=maicai MITM 解密触发；仍掉=剩余 gw MITM/ddfs REJECT/HTTPDNS。
-hostname=119.29.29.*, gw.api.ddxq.mobi
+# 2026-12-22 单变量定性5：maicai 移出 MITM 版 8bd68b6 实测疯抢仍掉线，
+# 本版把 gw.api.ddxq.mobi 移出 MITM，hostname 只剩 119.29.29.*，
+# 保留 ddfs-public REJECT、埋点放行、HTTPDNS rewrite。
+# 代价：gw VIP 广告栏回空失效（我的页 VIP 栏可能回来）。
+# 正常=gw MITM 解密触发；仍掉=下一变量 ddfs REJECT 放行，再下一 HTTPDNS。
+hostname=119.29.29.*
