@@ -236,7 +236,7 @@ function jdpure() {
   // functionId → 处理函数（函数声明会提升，上面分发时就能用）
   function handlers() {
     return {
-      basicConfig, start, queryMessagesV1326: queryMessages, accountButtonV714: accountButton, msgConfig, cart,
+      basicConfig, readCustomSurfaceList: customSurface, start, queryMessagesV1326: queryMessages, accountButtonV714: accountButton, msgConfig, cart,
       qryAppBabelFloors: babelFloors, queryUpgradeMultiTab: babelTabs, welcomeHome,
       payFinish: payFinish, getPayFinish: payFinish, myOrderInfo, deliverLayer, orderTrackBusiness: deliverLayer,
       personinfoBusiness: personinfo, myjdSetBusiness: myjdSet, jdDiscoveryFloorWithList: discovery, videoHb_newCustomerHbLayer: newCustomerHb,
@@ -310,6 +310,23 @@ function jdpure() {
     return obj && typeof obj === "object" && basicConfig(obj) ? JSON.stringify(obj) : text;
   }
 
+
+  function customSurface(obj) {
+    const r = obj && obj.result;
+    if (!r || typeof r !== "object") return false;
+    let ch = false;
+    if (typeof r.navigationOrder === "string" && r.navigationOrder.split(",").includes("find")) {
+      r.navigationOrder = r.navigationOrder.split(",").filter(x => x !== "find").join(","); ch = true;
+    }
+    const mm = r.modeMap && typeof r.modeMap === "object" ? r.modeMap : null;
+    if (mm) for (const k of Object.keys(mm)) {
+      const nav = mm[k] && mm[k].navigationAll;
+      if (!Array.isArray(nav)) continue;
+      const kept = nav.filter(it => !it || String(it.functionId || "") !== "find");
+      if (kept.length !== nav.length) { kept.forEach((it,i)=>{ if(it) it.position=i+1; }); mm[k].navigationAll = kept; ch = true; }
+    }
+    return ch;
+  }
   function basicConfig(obj) {
     const d = obj.data;
     if (!d || typeof d !== "object") return false;
@@ -342,6 +359,15 @@ function jdpure() {
     // v12：私有加密通道（抓包里首字节 16 5f 58 的连接，模块一直在拦）的开关和走它的接口名单都在 JDCronet 里（加密的），删掉让请求直接走 HTTPS，
     //      省掉每次启动一百多次被拒的连接，也让秒送翻页不用先失败再等十来秒
     if (d.JDCronet) del(d.JDCronet, ["enc_switch", "enc_businessTask"]);
+    const tb = d.JDTabBar;
+    if (tb && typeof tb === "object") {
+      if (tb.StartSwitch2026 && "value" in tb.StartSwitch2026) tb.StartSwitch2026.value = "0";
+      if (tb.startSwitch2026Downgrade && "value" in tb.startSwitch2026Downgrade) tb.startSwitch2026Downgrade.value = "1";
+      if (tb.TabbarConfig && "enableBackup" in tb.TabbarConfig) tb.TabbarConfig.enableBackup = "0";
+      if (tb.ConfigCenter && "needRequest" in tb.ConfigCenter) tb.ConfigCenter.needRequest = "1";
+    }
+    const fdc = d.JDFinderCache;
+    if (fdc && typeof fdc === "object" && fdc.tabListCache && "enable" in fdc.tabListCache) fdc.tabListCache.enable = "0";
     return true;
   }
 
