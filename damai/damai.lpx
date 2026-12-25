@@ -5,7 +5,7 @@
 #!tag = 去广告,大麦
 #!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Damai.png
 #!loon_version = 3.5.3(1014)
-#!date = 2026-12-16
+#!date = 2026-12-26
 
 # ============================================================================
 # 合并说明（2026-12-16）
@@ -37,7 +37,7 @@ AND,((DOMAIN,guide-acs.m.taobao.com),(PROTOCOL,QUIC)),REJECT
 
 [Rewrite]
 # 可莉版：开屏、弹窗接口请求阶段直接返回空 JSON，不再走网络
-request if ${url} ~= /^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.damai\.wireless\.home\.welcome\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.damai\.wireless\.home\.(?:welcome|float|pioneerglobal)\//i then reject_dict(200)
 request if ${url} ~= /^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.damai\.mec\.popup\.get\//i then reject_dict(200)
 # 杏九版：统一响应编码，让脚本能拿到明文 body
 ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/ header-replace Accept-Encoding gzip
