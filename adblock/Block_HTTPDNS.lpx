@@ -389,6 +389,14 @@ URL-REGEX, "^http:\/\/\[[0-9a-fA-F:]+\]:\d+\/httpdns\/", REJECT
 
 # 作业帮
 
+# 2026-12-26 上游补充（VirgilClyne HTTPDNS+zirawell，逐条筛误伤）
+IP-CIDR, 180.76.76.112/32, REJECT, no-resolve
+IP-CIDR, 180.76.76.220/32, REJECT, no-resolve
+IP-CIDR, 182.254.116.117/32, REJECT, no-resolve
+IP-CIDR, 182.254.118.119/32, REJECT, no-resolve
+DOMAIN, dns.alidns.com, REJECT
+DOMAIN, dns.qq.com, REJECT
+
 [Rewrite]
 # 网易邮箱
 request if ${url} ~= /^https?:\/\/appconf\.mail\.163\.com\/mailmaster\/api\/http\/urlConfig\.do$/i then reject_dict(200)
