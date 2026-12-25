@@ -6,8 +6,8 @@
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/icon.png
 #!tag = 🪐 Biliverse
 #!system = iOS,iPadOS,macOS,tvOS
-#!date = 2026-12-25 23:52:00
-#!version = 1.0.21
+#!date = 2026-12-26 00:10:00
+#!version = 1.0.22
 #!system_version = 15
 #!loon_version = 3.5.1(983)
 
@@ -33,7 +33,7 @@ Cards = select,"60","80","40","120",tag=[排行榜] 每个榜单放几部
 TabTitle = input,港澳台榜,tag=[排行榜] 榜单名字,desc=结尾的「榜」会自动去掉，最终显示成 港澳台·播放 / ·更新 / ·追番 / ·评分。
 
 [Rewrite]
-response if ${url} ~= /^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/Global(?:\?.*)?$/i then response.body.mock_file("json", "https://github.com/Biliverse/Global/releases/download/v0.9.3/BiliBili.Global.boxjs.json", 200) | response.header.set("X-PreferencePanes-Version", "0.9.3") | response.header.set("Cache-Control", "no-store")
+response if ${url} ~= /^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/Global(?:\?.*)?$/i then response.body.mock_file("json", "https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/BiliBili.Global.boxjs.json", 200) | response.header.set("X-PreferencePanes-Version", "0.9.3") | response.header.set("Cache-Control", "no-store")
 
 # ── 双十二活动（任意门 2026double12_info / buyComponentEvo_info）：请求阶段回空字典 ──
 request if ${url} ~= /\/pgc\/activity\/dokodemoDoor\/getEasy\/2026double12/i then reject_dict(200)
