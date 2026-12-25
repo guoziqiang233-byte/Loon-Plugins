@@ -6,8 +6,8 @@
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/icon.png
 #!tag = 🪐 Biliverse
 #!system = iOS,iPadOS,macOS,tvOS
-#!date = 2026-12-16 22:05:00
-#!version = 1.0.20
+#!date = 2026-12-25 23:52:00
+#!version = 1.0.21
 #!system_version = 15
 #!loon_version = 3.5.1(983)
 
@@ -92,6 +92,8 @@ cron "*/10 * * * *" then script("https://raw.githubusercontent.com/guoziqiang233
 # 视频 CDN 直连：版权判定在 PlayView 解析阶段已完成并签发 token，拉流无需绕行代理，
 # 否则 upos-hz-mirrorakam.akamaized.net 会命中 FINAL 走境外节点，受节点速率影响。
 DOMAIN-SUFFIX,akamaized.net,DIRECT
+# 国内番剧 PCDN 媒体流直连：上游增强插件 DEST-PORT,4480,REJECT-NO-DROP 会拦死分片致黑屏，本插件排在其上时此规则先命中。
+DOMAIN-SUFFIX,mountaintoys.cn,DIRECT
 
 [MitM]
 hostname = biliverse.github.io, www.bilibili.com, app.bilibili.com, app.biliapi.net, search.bilibili.com, api.bilibili.com, api.global.bilibili.com, api.biliapi.net, grpc.biliapi.net
