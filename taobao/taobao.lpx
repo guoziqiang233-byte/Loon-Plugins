@@ -22,7 +22,6 @@ AND,((DOMAIN,openacs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJ
 DOMAIN,amdc.m.taobao.com,REJECT-NO-DROP
 DOMAIN,amdc.alibabachengdun.com,REJECT-NO-DROP
 DOMAIN,httpdns.alicdn.com,REJECT-NO-DROP
-DOMAIN,ossgw.alicdn.com,REJECT-NO-DROP
 DOMAIN,ems.youku.com,REJECT-NO-DROP
 DOMAIN,hudong.alicdn.com,REJECT-NO-DROP
 DOMAIN,tunion-api.m.taobao.com,REJECT-NO-DROP
@@ -62,12 +61,12 @@ DOMAIN-SUFFIX,alipayobjects.com,DIRECT
 # 二、闪购开屏、弹窗、二楼、底栏动效、广告上报：请求阶段本地 0ms 秒回，不等服务器
 
 # 三、淘宝本体开屏与广告接口：请求阶段直接回 mtop 空包（合并后两条上游的重复项只留这一处，避免 Rewrite 与 Script 抢槽位）
-http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|cloudvideo\.video\.query|idle\.home\.welcome)|trip\.activity\.querytmsresources) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=淘宝开屏与广告接口本地秒回
+http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|idle\.home\.welcome)|trip\.activity\.querytmsresources) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226b, requires-body=false, timeout=8, tag=淘宝开屏与广告接口本地秒回
 
 # 四、闪购首页、我的、消息、订单、配置等核心接口净化（保留正常内容，只删广告位）
 
 # 五、淘宝开屏活动模板：清空图片 / 视频并关闭（可莉分支）
-http-response ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=true, timeout=10, tag=淘宝开屏活动模板净化
+http-response ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226b, requires-body=true, timeout=10, tag=淘宝开屏活动模板净化
 
 [MitM]
 hostname = acs.m.taobao.com, guide-acs.m.taobao.com, openacs.m.taobao.com, heic.alicdn.com, gw.alicdn.com, poplayer.template.alibaba.com
