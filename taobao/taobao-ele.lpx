@@ -1,5 +1,5 @@
 #!name = 饿了么去广告
-#!desc = 饿了么与淘宝饿了么去开屏、弹窗、首页信息流与界面广告；开关在饿了么「我的 → 全部功能 → 去广告设置」。
+#!desc = 饿了么去广告，开关在饿了么「我的→全部功能→去广告设置」。
 #!author = Hey-sayiwanna
 #!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-ele-loon.html
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/ele-icon.png

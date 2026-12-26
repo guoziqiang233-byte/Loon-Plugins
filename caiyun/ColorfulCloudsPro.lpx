@@ -1,5 +1,5 @@
 #!name = 彩云天气 Pro
-#!desc = 干净版：去掉底栏天气助手、SVIP 引导卡、运营弹窗与地图/图片页广告；禁用 QUIC 避免 Wi-Fi 刷新失败。
+#!desc = 彩云天气去广告，精简底栏和弹窗。
 #!author = Guo
 #!openUrl = https://apps.apple.com/cn/app/id1067198688
 #!tag = 彩云天气,精简

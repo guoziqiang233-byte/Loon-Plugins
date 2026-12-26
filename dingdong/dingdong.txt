@@ -1,5 +1,5 @@
 #!name=叮咚买菜去广告
-#!desc=移除开屏广告、首页弹窗、信息流广告、悬浮广告、购物车VIP横条、各页面购物推荐与AI入口，精简我的页面（保留页面本身）。
+#!desc=叮咚买菜去广告，精简底栏和我的页。
 #!author=Guo 合并 / 上游 zirawell(R-Store)、fmz200(wool_scripts Loon移植)、可莉合并版额外项
 #!homepage=https://github.com/zirawell/R-Store
 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/DingdongMaicai.png

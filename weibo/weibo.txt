@@ -1,5 +1,5 @@
 #!name=微博去广告
-#!desc=去掉开屏、信息流与评论区的广告和推广，精简底栏、我的页与消息页，自带十项开关。
+#!desc=微博去广告，精简底栏、我的页和消息页，自带开关。
 #!author=Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS

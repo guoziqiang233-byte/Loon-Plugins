@@ -1,5 +1,5 @@
 #!name=HTTPDNS拦截
-#!desc=此插件是所有去广告插件的依赖，拦截常见的HTTPDNS服务，以确保这些请求都能够在Loon的DNS框架下工作。（自托管精简版：上游可莉 hub.kelee.one《HTTPDNS拦截器》，规则162 → 118，删除的均为精确重复或被同策略更宽规则覆盖，覆盖不缩小，DIRECT 例外原样保留；嘀嗒出行 HTTPDNS 白名单（AND 组合 DIRECT）原样保留。）
+#!desc=拦截常见 HTTPDNS，让请求走 Loon 的 DNS，与广告平台拦截、强的去广告过滤配合使用。
 #!openUrl=
 #!author=可莉、VirgilClyne（上游 hub.kelee.one）/ Guo 自托管精简
 #!tag=去广告, 依赖

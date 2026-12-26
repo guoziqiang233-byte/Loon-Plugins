@@ -1,5 +1,5 @@
 #!name=芒果TV去广告
-#!desc=移除开屏推广、首页信息流广告、顶部/底部tab推广、播放页广告与弹窗、搜索填充词、我的页面推广模块（保留播放/登录/弹幕/投屏）。
+#!desc=芒果TV去广告，保留播放、登录、弹幕和投屏。
 #!author=Guo 重写 / 上游 zirawell(R-Store)
 #!openUrl=https://apps.apple.com/app/id629774477
 #!homepage=https://github.com/zirawell/R-Store

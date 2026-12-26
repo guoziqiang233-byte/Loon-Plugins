@@ -1,5 +1,5 @@
 #!name = 淘宝去广告
-#!desc = 淘宝 App 去开屏、弹窗、首页信息流与界面广告，保留下单支付等正常功能。
+#!desc = 淘宝去开屏、弹窗、信息流和界面广告。
 #!author = RuCu6 / Hey-sayiwanna（合并去重）
 #!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-loon.html
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/icon.png

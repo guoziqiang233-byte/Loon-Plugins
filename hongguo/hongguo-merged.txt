@@ -1,5 +1,5 @@
 #!name = 红果短剧去广告
-#!desc = 融合 hgdj.lpx 与 HongGuo Lite Plus，已消除 byteimg.com / zijieapi.com 两处冲突。纯域名层拦截，无需 MITM / 证书。
+#!desc = 红果短剧去广告，无需解密。
 #!author = merge by Guo / 来源 Tartarus2014 + Minis
 #!homepage = https://github.com/Tartarus2014/Loon-Script
 #!icon = https://raw.githubusercontent.com/Tartarus2014/For-own-use/refs/heads/master/Color/HongGuoDuanJu.png

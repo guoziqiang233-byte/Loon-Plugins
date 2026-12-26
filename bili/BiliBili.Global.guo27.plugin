@@ -1,5 +1,5 @@
 #!name = 哔哩哔哩港澳台解锁
-#!desc = 解锁港澳台番剧，追番页多一行港澳台榜单；评论区直连不绕代理；顶栏推荐置顶、直播后移/删除（启用顶栏时把「哔哩哔哩增强」放在本插件上面）。
+#!desc = 解锁港澳台番剧，追番页加港澳台榜单，精简顶栏。
 #!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/bili-loon.html
 #!author = VirgilClyne[https://github.com/VirgilClyne] + 郭工
 #!homepage = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/bili-loon.html
