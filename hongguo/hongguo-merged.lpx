@@ -5,7 +5,7 @@
 #!icon = https://raw.githubusercontent.com/Tartarus2014/For-own-use/refs/heads/master/Color/HongGuoDuanJu.png
 #!tag = 去广告,红果短剧,短剧
 #!loon_version = 3.2.4(787)
-#!date = 2026-12-16
+#!date = 2026-12-26
 
 # ============================================================
 # 版本说明（2026-12-16 兼容修订）
@@ -50,7 +50,7 @@ DOMAIN,zlink.ugsdk.cn,REJECT
 
 # ── 字节广告 API 子域（精确，不碰主域）──
 # 已删除 hgdj 的 zijieapi.com 整域 REJECT（误伤主 API，会导致红果异常）
-DOMAIN-REGEX,^ads[0-9]+-normal\.zijieapi\.com$,REJECT
+DOMAIN-KEYWORD,-normal.zijieapi.com,REJECT
 
 # ── 广告调度 TNC（来自 hgdj；决定广告位选片，不拦等于白拦素材）──
 DOMAIN-KEYWORD,tnc.snssdk,REJECT
