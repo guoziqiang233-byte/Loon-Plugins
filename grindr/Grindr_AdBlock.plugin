@@ -73,6 +73,23 @@ DOMAIN-SUFFIX,lazybumblebee.com,REJECT
 DOMAIN-SUFFIX,personaly.bid,REJECT
 DOMAIN,admob-gmats.uc.r.appspot.com,REJECT
 
+DOMAIN-SUFFIX,bidswitch.net,REJECT
+DOMAIN-SUFFIX,openx.net,REJECT
+DOMAIN-SUFFIX,casalemedia.com,REJECT
+DOMAIN-SUFFIX,smartadserver.com,REJECT
+DOMAIN-SUFFIX,adform.net,REJECT
+DOMAIN-SUFFIX,taboola.com,REJECT
+DOMAIN-SUFFIX,mgid.com,REJECT
+DOMAIN-SUFFIX,digitalturbine.com,REJECT
+DOMAIN-SUFFIX,sharethrough.com,REJECT
+DOMAIN-SUFFIX,triplelift.com,REJECT
+DOMAIN-SUFFIX,indexexchange.com,REJECT
+DOMAIN-SUFFIX,adsmovil.com,REJECT
+DOMAIN-SUFFIX,inbrain.ai,REJECT
+DOMAIN-SUFFIX,nativex.com,REJECT
+DOMAIN-SUFFIX,revcontent.com,REJECT
+DOMAIN-SUFFIX,appboy-images.com,REJECT
+
 # ── 三、归因与统计 ──
 DOMAIN-SUFFIX,adjust.com,REJECT
 DOMAIN-SUFFIX,appsflyer.com,REJECT
