@@ -67,6 +67,8 @@ DOMAIN-SUFFIX,mtgglobals.com,REJECT
 DOMAIN-SUFFIX,doubleverify.com,REJECT
 DOMAIN-SUFFIX,mintegral.net,REJECT
 DOMAIN-SUFFIX,aarki.net,REJECT
+DOMAIN-SUFFIX,4dvertible.com,REJECT
+DOMAIN,imasdk.googleapis.com,REJECT
 DOMAIN,admob-gmats.uc.r.appspot.com,REJECT
 
 # ── 三、归因与统计 ──
@@ -80,6 +82,7 @@ DOMAIN-SUFFIX,google-analytics.com,REJECT
 DOMAIN-SUFFIX,amplitude.com,REJECT
 DOMAIN-SUFFIX,mixpanel.com,REJECT
 DOMAIN-SUFFIX,segment.io,REJECT
+DOMAIN-SUFFIX,onelink.me,REJECT
 
 # ── 四、主流量分流（PROXY = 由你在插件面板选策略组）──
 DOMAIN-SUFFIX,unity3d.com,PROXY
