@@ -6,7 +6,7 @@
 #!homepage = https://hub.kelee.one
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(998)
-#!date = 2026-12-26
+#!date = 2027-01-01
 #!tag = 去广告
 
 [Rule]
@@ -46,18 +46,22 @@ DOMAIN-SUFFIX,elemecdn.com,DIRECT
 ^https?:\/\/(?:[\w-]+\.)?app-monitor\.ele\.me\/ reject-dict
 
 [Script]
-http-request ^https?:\/\/shopping\.ele\.me\/tbpure\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=10, tag=饿了么去广告设置页
+http-request ^https?:\/\/shopping\.ele\.me\/tbpure\/(?!island) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=10, tag=饿了么去广告设置页
 
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.bootup\.screen\.data\.get\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么开屏本地秒回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.trigger\.respond(?:\.v\d+)?\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么触点空回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.trigger\.opportunity\.query\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么机会空回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.card\.carddatarecallfacade\/.+?%22bizSource%22%3A%22app_popup%22 script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么弹窗空回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.(?:secondfloor|cart\.feeds)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么二楼与购物车流空回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.bottomtab\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么底栏本地空回
-http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.(?:o2o\.ad(?:\.(?:exposure|click)\.get)?|life\.ad\.click\.get|alsc\.kbtcdp\.ele\.(?:feedback|batchfeedback)|alsc\.notify\.marketbanneruserfeedback|alsc\.playgame\.widget\.token\.query|alsc\.eleme\.miniapp\.popup|eleme\.bulletin|taobao\.upp\.service\.gateway)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=false, timeout=8, tag=饿了么广告上报本地秒回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.bootup\.screen\.data\.get\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么开屏本地秒回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.trigger\.respond(?:\.v\d+)?\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么触点空回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.trigger\.opportunity\.query\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么机会空回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.card\.carddatarecallfacade\/.+?%22bizSource%22%3A%22app_popup%22 script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么弹窗空回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.(?:secondfloor|cart\.feeds)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么二楼与购物车流空回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.alsc\.eleme\.bottomtab\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么底栏本地空回
+http-request ^https?:\/\/(?:[\w-]+\.)?ele\.me\/gw\/mtop\.(?:o2o\.ad(?:\.(?:exposure|click)\.get)?|life\.ad\.click\.get|alsc\.kbtcdp\.ele\.(?:feedback|batchfeedback)|alsc\.notify\.marketbanneruserfeedback|alsc\.playgame\.widget\.token\.query|alsc\.eleme\.miniapp\.popup|eleme\.bulletin|taobao\.upp\.service\.gateway)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=饿了么广告上报本地秒回
 
 
-http-response ^https?:\/\/(?:alsc-config\.ele\.me\/api\/config\/app\/route|ele-jarvis\.oss-cn-shanghai\.aliyuncs\.com\/jarvis-config\/client\/eleme\/expired-exp-config\.json|(?:[\w-]+\.)?ele\.me\/gw\/mtop\.(?:alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev\d+(?:\.static|\.meishi)?|eleme\.order\.detail\.(?:build|adjust|secondpage\.adjust|tb\.window)|personal\.(?:queryminecenter(?:feeds)?|collectminecenterfeeds)|homepage\.kingkong\.querykingkongs|waimai\.(?:channel\.pagequery|victoria|jarvis)\.abtest\.app\.query|upp\.tbet\.send|notify\.(?:querymisthomecenterbyuserid|msgcenter(?:first|second)pageinfo))|hasee\.pizzaservice\.getresourcesdata|ele\.rights\.(?:page|component)\.recall|relationrecommend\.elemetinyapprecommend\.recommend))(?:\/|\?|$) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20261226, requires-body=true, timeout=10, tag=饿了么核心页面净化
+http-response ^https?:\/\/(?:alsc-config\.ele\.me\/api\/config\/app\/route|ele-jarvis\.oss-cn-shanghai\.aliyuncs\.com\/jarvis-config\/client\/eleme\/expired-exp-config\.json|(?:[\w-]+\.)?ele\.me\/gw\/mtop\.(?:alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev\d+(?:\.static|\.meishi)?|eleme\.order\.detail\.(?:build|adjust|secondpage\.adjust|tb\.window)|personal\.(?:queryminecenter(?:feeds)?|collectminecenterfeeds)|homepage\.kingkong\.querykingkongs|waimai\.(?:channel\.pagequery|victoria|jarvis)\.abtest\.app\.query|upp\.tbet\.send|notify\.(?:querymisthomecenterbyuserid|msgcenter(?:first|second)pageinfo))|hasee\.pizzaservice\.getresourcesdata|ele\.rights\.(?:page|component)\.recall|relationrecommend\.elemetinyapprecommend\.recommend))(?:\/|\?|$) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=true, timeout=10, tag=饿了么核心页面净化
+
+# 灵动岛和锁屏进度（上游 v36）：业务回包加增量配置清单头，清单/配置本地返回（live_activity_entry_UEF_switch=0），其余配置文件 302 回官方 CDN
+http-response ^https?:\/\/(?:shopping|waimai-guide)\.ele\.me\/gw\/mtop\.(?:alsc\.user\.(?:session\.ele\.check|detail\.query|tag\.check)|client\.mudp\.ios\.vrmodel|alsc\.miniapp\.dailyreport|ele\.alsc\.growth\.crab\.scene\.restore\.query|alsc\.victoria\.webpage|alsc\.impaas\.queryclientswitchs)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-flash-island.js?v=20270101, requires-body=false, timeout=8, tag=饿了么灵动岛通知
+http-request ^https?:\/\/shopping\.ele\.me\/(?:im0be1f1a5|n[a-z][0-9a-f]+\.json|tbpure\/island) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-flash-island.js?v=20270101, requires-body=false, timeout=8, tag=饿了么灵动岛配置
 
 [MitM]
 hostname = waimai-guide.ele.me, mtop.ele.me, shopping.ele.me, alsc-buy2.ele.me, trade.ele.me, rsc-api.ele.me, alsc-config.ele.me, ele-jarvis.oss-cn-shanghai.aliyuncs.com, cube.elemecdn.com, fuss10.elemecdn.com, nr-op.elemecdn.com, elemecdn.com, app-monitor.ele.me, *.app-monitor.ele.me

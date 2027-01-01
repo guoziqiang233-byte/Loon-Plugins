@@ -1,23 +1,108 @@
-/* 腾讯视频广告协议净化 — Loon Script v2 原生版
- * 上游：ZenmoFeiShi/Qx Txvideoad.js（TG@ZenMoFiShi）
- * Loon 适配：bodyBytes -> body（Uint8Array，binary_body_mode=true）
- *            $done({bodyBytes}) -> $done({body})
- *            gzip/ungzip 优先用 $utils（Build 988+）
- * 必须在 Script 规则里设置 requires_body=true, binary_body_mode=true
+/* 自托管合并版（2027-01-01）：上游 Hey Txvideoad.surge.v1.35 为底，保留本仓自定义——
+ * iacc.rec.qq.com 走 JCE 改写（不整域拦截）、rdelivery v1+v3 tab_gray、tab/appcfg/cache.wuji 配置捕获(HOSTVIEW)只记录不改数据、
+ * 129513 包补 configId 推 2099 与 enableSplashUseDiffvMindServer/enableSplashFullScreenClick 关闭、好片图标自托管。
+ * 参数：tabbar（自动/好片/首页+会员+我的/全部，默认自动）。binaryClean/sdkConfig 开关在 lpx 层。 */
+/* Txvideoad.surge.v1.35.js — 接管 config.ab.qq.com/tab/GetTabToggle 开启 iqad_splash_forbid_splash 并关闭开屏 PB 裸 IP QUIC 旁路与 Mosaic 互动引擎，补齐 pbaccess.video.qq.com 开屏/弹窗拦截 */
+/* Txvideoad.surge.v1.34.js — 修复 splashPreloadTimeout=0 阻断本地旧开屏缓存自动清空的问题，并新增拦截 9.05.06 随心看激励广告挂件 */
+/* Txvideoad.surge.v1.32.js — 修复新版 iacc.qq.com 嵌套 tRPC 开屏广告与预下载排期 (0x01626c) 及 0x01f9e9 开屏总控关闭，Loon 与 Surge 同脚本 */
+/*
+ * Txvideoad.surge.v1.31.js（Hey腾讯视频！v1.30 的第二版脚本：设置入口只叫「界面功能设置」；模块里响应脚本改用 jsc 引擎、拦截规则改 REJECT-NO-DROP 提速，脚本逻辑不变）
+ * v1.30：把 tabbar 分支的底栏功能并回主线，按 App 版本自动选（看请求头里的版本号），模块参数 tabbar 可以改：
+ *   · 自动（默认）：9.04.66 及以前 = 首页+会员+我的；之后的版本 = 好片。
+ *   · 好片：底栏「好物」那格换成「好片」——页面编号 18（App 自带的「榜单 / 筛选」片库页），名字「好片」，
+ *     图标是仓库里自己画的 👍（TencentVideo/icons/haopian_off.png / haopian_on.png，黑色，App 按主题自动上色），去掉好物的动画图标。
+ *     9.04.80 / 9.04.90 实测：App 认得的底栏编号只有 0～10、16、18、21，能打开内容的只有 18，其余空白；底栏个数写死 5 个。
+ *   · 首页+会员+我的（或编号 1+3+5）：只留三格。只在 9.04.66 及更早版本有效——这些版本的远程开关走明文 config.ab，
+ *     脚本补上 simple_mode_config（setting_enable + 底栏裁剪白名单），设置页最上面加「界面功能设置」入口，选「精简模式」后底栏变三格；
+ *     9.04.80 起远程开关改走加密的 rdelivery v3，改不了。
+ *   · 全部：底栏原样。
+ *   个人中心底部「更多功能」一直隐藏（不再给参数）。
+ * 去广告部分基于 TG@ZenMoFiShi (TxvideoAD.snippet / Txvideoad.js, 2026-11-03)
  */
 (() => {
-  const DEBUG = true;
-  const TAB_DROP_KEYS = ["smallvideo_entrance", "goods_entrance"];
-  const TAB_DROP_TITLES = ["短剧", "好物"];
-  const TAB_CUT_WHITELIST = "0;2;4";
+  function parseArgs(raw) {
+    const out = {};
+    if (raw && typeof raw === "object") {
+      for (const k of Object.keys(raw)) if (raw[k] !== undefined && raw[k] !== null && !String(raw[k]).includes("{{")) out[k] = String(raw[k]).trim();
+      return out;
+    }
+    if (typeof raw !== "string" || !raw) return out;
+    for (const part of raw.split("&")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      let k = part.slice(0, eq).trim(), v = part.slice(eq + 1).trim();
+      try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (x) {}
+      if (v.indexOf("{{") >= 0) continue; // Surge 没替换的占位符当作没填
+      out[k] = v;
+    }
+    return out;
+  }
+  const ARGS = parseArgs(typeof $argument !== "undefined" ? $argument : "");
+
+  // 底栏入口（9.04.90 接口）：type＝底栏数据里每个入口的 1 号字段，no＝给用户的编号
+  const TABBAR = [
+    { no: 1, pos: 0, type: 0, key: "main_entrance", names: ["首页"], must: true },
+    { no: 2, pos: 1, type: 1, key: "smallvideo_entrance", names: ["短剧"] },
+    { no: 3, pos: 2, type: 2, key: "vip_entrance", names: ["会员", "会员专区", "会员中心", "vip"] },
+    { no: 4, pos: 3, type: 21, key: "goods_entrance", names: ["好物"] },
+    { no: 5, pos: 4, type: 4, key: "personal_entrance", names: ["我的", "个人中心"], must: true }
+  ];
+  // App 版本：请求头 UA 里有「live4iphoneRel/9.04.66 (…)」；rdelivery 的请求只有构建号「live4iphoneRel/25187 CFNetwork…」或「qqlive4iphone」，
+  // 所以见到带版本号的就记下来（$persistentStore：HeyTV_app_ver），没有的时候用记下的。9.04.66 的构建号是 25187、9.04.80 是 25262。
+  const OLD_MAX = 90466, OLD_BUILD_MAX = 25187, VER_KEY = "HeyTV_app_ver";
+  function appVersion() {
+    let ua = "";
+    try {
+      const h = (typeof $request !== "undefined" && $request && $request.headers) || {};
+      for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") ua = String(h[k] || "");
+    } catch (e) {}
+    const m = /live4iphone\w*\/(\d+)\.(\d+)\.(\d+)/i.exec(ua);
+    let saved = null;
+    try { saved = typeof $persistentStore !== "undefined" ? $persistentStore.read(VER_KEY) : (typeof $prefs !== "undefined" ? $prefs.valueForKey(VER_KEY) : null); } catch (e) {}
+    if (m) {
+      const v = (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
+      if (String(v) !== saved) { try { if (typeof $persistentStore !== "undefined") $persistentStore.write(String(v), VER_KEY); else if (typeof $prefs !== "undefined") $prefs.setValueForKey(String(v), VER_KEY); } catch (e) {} }
+      return v;
+    }
+    const b = /live4iphone\w*\/(\d{5,})\s+CFNetwork/i.exec(ua);
+    if (b) return +b[1] <= OLD_BUILD_MAX ? OLD_MAX : OLD_MAX + 14;
+    return saved && /^\d+$/.test(saved) ? +saved : 0;
+  }
+  const APP_VER = appVersion();
+  const IS_OLD_APP = APP_VER > 0 && APP_VER <= OLD_MAX;
+  // tabbar 没填 / 填「自动」：9.04.66 及以前 → 首页+会员+我的（精简模式）；之后的版本 → 好片
+  const TAB_ARG = (ARGS.tabbar == null || /^\s*(?:自动|auto)?\s*$/i.test(ARGS.tabbar)) ? (IS_OLD_APP ? "首页+会员+我的" : "好片") : String(ARGS.tabbar);
+  const TAB_HAOPIAN = /好片/.test(TAB_ARG);
+  const HAOPIAN_TYPE = 18;
+  const HAOPIAN_ICON = "https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/icons/haopian_";
+  function pickTabs() {
+    if (TAB_HAOPIAN) return null; // 「好片」不是「留哪几格」，别误开精简模式那一套
+    const v = TAB_ARG;
+    if (typeof v !== "string" || !v.trim() || /全部/.test(v)) return null;
+    const words = v.toLowerCase().split(/[+＋,，、;；\/\s]+/).filter(Boolean);
+    const keep = TABBAR.filter(t => t.must || words.some(w => w === String(t.no) || t.names.indexOf(w) >= 0));
+    return keep.length < TABBAR.length ? keep : null;
+  }
+  const TAB_KEEP = pickTabs();
+  const ENABLE_CUT_TABS = TAB_KEEP !== null;
+  const TAB_KEEP_TYPES = ENABLE_CUT_TABS ? TAB_KEEP.map(t => t.type) : [];
+  const TAB_KEEP_KEYS = ENABLE_CUT_TABS ? TAB_KEEP.map(t => t.key) : [];
+  const TAB_SIGN = TAB_KEEP_TYPES.join("-");
+  // 底栏裁剪白名单：入口类型和原始位置都写上（好物类型 21、位置 3），不管 App 按哪种认都对得上
+  const TAB_CUT_LIST = ENABLE_CUT_TABS ? Array.from(new Set([].concat(...TAB_KEEP.map(t => [t.type, t.pos])))).sort((a, b) => a - b).join(";") : "";
+  function isOn(v, dflt) {
+    if (typeof v !== "string" || !v) return dflt;
+    return !/^(?:0|false|否|关|不|保留|显示)/.test(v);
+  }
+  const ENABLE_DROP_MORE = true; // 个人中心「更多功能」一直隐藏（v1.30 起不再给参数）
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
-  const DROP_MODULES = ["user_center_more_function"];
+  const DROP_MODULES = ENABLE_DROP_MORE ? ["user_center_more_function"] : [];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
   const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
   const BLOCK_FUNCS = [
-    // 开屏两条不在这里 mutate：改由响应阶段返回合法空 tRPC 包，
-    // 避免"网络失败 -> 客户端回退缓存素材"。
+    // GetSplashPreload 改由响应层清空排期字段回写以覆盖清空客户端本地开屏缓存
+    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
     "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAd",
     "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAdPoint",
     "/trpc.business_inside_video.ad_ssp_widget.Widget/GetSpeedPanelAd",
@@ -31,31 +116,14 @@
     "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
     "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
-  ];
-  // 需要"以空配置覆盖缓存"的开屏接口：不能只 mutate 请求让它报错，
-  // 否则客户端会 fallback 到本地缓存的运营开屏素材（用户实测仍在显示）。
-  const SPLASH_FUNCS = [
-    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
-    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll"
-  ];
-  // 合并版新增（2026-12-11）：iPad 9.04.96 实测真正带广告素材的接口，直接返回「合法空 tRPC 包」，
-  // 客户端解析成空消息 → 页面不渲染广告模块（比让请求失败更稳，不会回退本地缓存）
-  //   /com.tencent.qqlive.protocol.pb.adService/getAdDetail —— 响应里有广点通素材（pgdt.gtimg.cn）、
-  //     ad_vid / ad_plan_id / whole_ad_type / is_auto_play，iPad 的开屏与播放页广告模块都走这里；
-  //   其余是悬浮活动、流量池推广、激励广告入口、会员推广、运营弹幕、增长资源预加载。
-  const EMPTY_AD_FUNCS = [
-    "/com.tencent.qqlive.protocol.pb.adService/getAdDetail",
-    "/trpc.promotion.adapter.adapter/GetFloatActivity",
-    "/trpc.flow_pool.gateway.FlowPoolActivity/GetPromotionGlobalConfig",
-    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetRewardEntranceInfo",
     "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/GetFollowHeartRewardAdInfo",
-    "/trpc.vip_ad_promotion.promotion.PromotionHub/GetPromotionHub",
-    "/trpc.vip_ad_promotion.access_adaptor.CommonAccessService/AccessPromotion",
-    "/trpc.video_growth_config.gateway.ResourcePreloadService/GetPreloadResourceList",
-    "/trpc.msg_center.barrage_view_access.BarrageViewAccess/GetOperationAccountDM"
+    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetRewardEntranceInfo",
+    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData",
+    "/trpc.promotion.adapter.adapter/GetFloatActivity",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchQueryBizAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullDynamicVideoAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullBizAdInfosForWeb"
   ];
-  const SPLASH_RES = utf8("splash");
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
@@ -63,13 +131,6 @@
   // 暂停广告，body tag1.tag1 为包着广告单列表的 simple list
   const JCE_PAUSE_AD = 129196;
   const JCE_SPLASH = 129279;
-  // 冷启动第一个 JCE 响应：全局广告配置包（内含明文 JSON 的 splashConfig）
-  const JCE_APP_CONFIG = 129513;
-  // v9.04.96 新增/变更的 JCE 命令：不再假定命令号语义，
-  // 统一走 onJce 的"内容特征"清洗（见 fixByContent）。
-  const JCE_CONTENT_SCAN = [126979, 126596, 125942, 125342, 126577, 129513, 90484, 125848, 129278, 129279, 129196];
-  // 广告内容特征：出现在 JCE 内层 JCE 里就清空其所在 list
-  const AD_MARKERS = ["livemsg", "ad_splash", "SpaServerData", "qzad", "adInfo", "adList", "splashAd", "pauseAd"];
   const DROP = {};
 
   function utf8(s) {
@@ -217,7 +278,7 @@
     }
     return { data: out.subarray(0, op), end: ip };
   }
-  function gunzipFallback(b) {
+  function gunzip(b) {
     if (b[0] !== 0x1f || b[1] !== 0x8b || b[2] !== 8) throw new Error("not gzip");
     const f = b[3];
     let p = 10;
@@ -241,7 +302,7 @@
     for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
-  function gzipFallback(d) {
+  function gzip(d) {
     const blocks = Math.max(1, Math.ceil(d.length / 65535));
     const o = new Uint8Array(10 + blocks * 5 + d.length + 8);
     o.set([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]);
@@ -369,7 +430,7 @@
     }
     return level;
   }
-  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
+  function adBlock(b, k) { return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0); }
   function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
   function adOnlyAtPath(b, kids) {
     const l = blocksAt(b, kids);
@@ -380,18 +441,7 @@
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
-  // 含真实广告素材的 sponsor 卡。实测残留样本里图片是相对路径（形如 "xxx_c_1920x800/0"），
-  // 不带 http，也没有 ip_logo_url/big_image_url，所以只认广告专属字段名 + 卡片级长度区间。
-  const SPONSOR_IMG = utf8("sponsor_image_url");
-  let SPONSOR_PRESENT = false; // 整包预判，避免逐元素重复扫描（大响应性能保护）
-  function isSponsorCard(b, x) {
-    if (!SPONSOR_PRESENT) return false;
-    const len = x.e - x.vs;
-    if (len < 30 || len > 8000) return false;
-    return find(b, SPONSOR_IMG, x.vs, x.e) >= 0;
-  }
   function isAdElement(b, x, kids) {
-    if (isSponsorCard(b, x)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
@@ -402,61 +452,104 @@
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
       if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
-      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
+      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
+      if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && has("AdFeedInfo", x.vs, x.e)) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
-    const f6 = kids.find(k => k.f === 6 && k.w === 2);
-    if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
+    if (adOnlyAtPath(b, kids)) return true;
+    if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
-  function tabFix(b, x) {
+  // 底栏：GetTabListRsp 里 2 号字段是底栏数据，其中每个 1 号字段是一个入口（1 号＝类型、2 号＝位置、22 号里 1 号＝入口名），
+  // 4 号字段是这份底栏的版本号。删掉不要的入口、把剩下的位置重新排成 0,1,2…，再换一个版本号，App 才不会接着用本地缓存的旧底栏。
+  function tabEntryKind(b, it) {
+    const ik = parse(b, it.vs, it.e);
+    if (!ik) return null;
+    let type = 0, key = "";
+    for (const r of ik) {
+      if (r.f === 1 && r.w === 0) type = r.v;
+      if (r.f === 22 && r.w === 2) {
+        const rk = parse(b, r.vs, r.e), k1 = rk && rk.find(z => z.f === 1 && z.w === 2);
+        if (k1) key = ascii(b, k1.vs, k1.e) || "";
+      }
+    }
+    return { ik, type, key };
+  }
+  // 好物 → 好片：1 号字段（页面编号）换 18，3 号名字，4 / 5 号图标（未选中 / 选中），8 / 9 号 = 1（让 App 按主题上色），
+  // 去掉 6 / 7 号（深色模式图标）和 10～15 号（动画图标），别的字段（位置、上报信息）原样留着
+  function tabHaopian(b, x) {
     if (anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
     const rest = parse(b, ANYV, x.e);
     const v = rest && rest.find(r => r.f === 2 && r.w === 2);
-    if (!v) return null;
-    const vf = parse(b, v.vs, v.e);
+    const vf = v && parse(b, v.vs, v.e);
     if (!vf) return null;
-    const items = vf.filter(r => r.f === 1 && r.w === 2), drop = new Set();
-    for (const it of items) {
-      const ik = parse(b, it.vs, it.e);
-      if (!ik) return null;
-      let key = "", title = "";
-      for (const r of ik) {
-        if (r.f === 3 && r.w === 2) title = text(b, r.vs, r.e) || "";
-        if (r.f === 22 && r.w === 2) {
-          const rk = parse(b, r.vs, r.e), k1 = rk && rk.find(z => z.f === 1 && z.w === 2);
-          if (k1) key = ascii(b, k1.vs, k1.e) || "";
-        }
-      }
-      if (TAB_DROP_KEYS.indexOf(key) >= 0 || TAB_DROP_TITLES.indexOf(title) >= 0) drop.add(it);
-    }
-    if (!drop.size) return null;
     const edits = new Map();
-    let idx = 0;
-    for (const it of items) {
-      if (drop.has(it)) { edits.set(it, DROP); continue; }
-      const ik = parse(b, it.vs, it.e), parts = [];
-      if (idx > 0) parts.push(ev(16), ev(idx));
-      for (const r of ik) if (!(r.f === 2 && r.w === 0)) parts.push(b.subarray(r.s, r.e));
+    for (const it of vf.filter(r => r.f === 1 && r.w === 2)) {
+      const k = tabEntryKind(b, it);
+      if (!k || k.key !== "goods_entrance") continue;
+      const parts = [ev(8), ev(HAOPIAN_TYPE)];
+      let added = false;
+      for (const r of k.ik) {
+        if (r.f === 1 && r.w === 0) continue;
+        if (r.f >= 3 && r.f <= 15) {
+          if (!added) {
+            parts.push(lenField(3, utf8("好片")), lenField(4, utf8(HAOPIAN_ICON + "off.png")), lenField(5, utf8(HAOPIAN_ICON + "on.png")), ev(64), ev(1), ev(72), ev(1));
+            added = true;
+          }
+          continue;
+        }
+        parts.push(b.subarray(r.s, r.e));
+      }
+      if (!added) parts.push(lenField(3, utf8("好片")), lenField(4, utf8(HAOPIAN_ICON + "off.png")), lenField(5, utf8(HAOPIAN_ICON + "on.png")), ev(64), ev(1), ev(72), ev(1));
       edits.set(it, lenField(1, concat(parts)));
-      idx++;
     }
-    const nv = rebuild(b, v.vs, v.e, vf, edits);
-    return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
+    if (!edits.size) return null;
+    const ver = vf.find(r => r.f === 4 && r.w === 2), old = ver ? ascii(b, ver.vs, ver.e) : null;
+    if (old && /^\d{6,}$/.test(old)) edits.set(ver, lenField(4, utf8(old.slice(0, -5) + "18181")));
+    const nvf = rebuild(b, v.vs, v.e, vf, edits);
+    return nvf ? lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nvf), b.subarray(v.e, x.e)])) : null;
+  }
+  function tabFix(b, x) {
+    if (TAB_HAOPIAN) return tabHaopian(b, x);
+    if (!ENABLE_CUT_TABS || anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
+    const rest = parse(b, ANYV, x.e);
+    const v = rest && rest.find(r => r.f === 2 && r.w === 2);
+    const vf = v && parse(b, v.vs, v.e);
+    if (!vf) return null;
+    const entries = vf.filter(r => r.f === 1 && r.w === 2);
+    const edits = new Map();
+    let pos = 0, removed = 0;
+    for (const it of entries) {
+      const k = tabEntryKind(b, it);
+      if (!k) return null;
+      const known = TABBAR.some(t => t.key === k.key || (!k.key && t.type === k.type));
+      const keep = !known || TAB_KEEP_KEYS.indexOf(k.key) >= 0 || (!k.key && TAB_KEEP_TYPES.indexOf(k.type) >= 0);
+      if (!keep) { edits.set(it, DROP); removed++; continue; }
+      const parts = [];
+      for (const r of k.ik) if (!(r.f === 2 && r.w === 0)) parts.push(b.subarray(r.s, r.e));
+      if (pos > 0) parts.splice(1, 0, ev(16), ev(pos)); // 位置 0 按 protobuf 惯例省略不写
+      edits.set(it, lenField(1, concat(parts)));
+      pos++;
+    }
+    if (!removed || pos < 2) return null;
+    const ver = vf.find(r => r.f === 4 && r.w === 2), old = ver ? ascii(b, ver.vs, ver.e) : null;
+    if (old && /^\d{6,}$/.test(old)) {
+      let h = 17;
+      for (const c of TAB_SIGN) h = (h * 131 + c.charCodeAt(0)) % 99991;
+      let nv = old.slice(0, -5) + String(100000 + h).slice(-5);
+      if (nv === old) nv = old.slice(0, -1) + (old.slice(-1) === "7" ? "3" : "7");
+      edits.set(ver, lenField(4, utf8(nv)));
+    }
+    const nvf = rebuild(b, v.vs, v.e, vf, edits);
+    return nvf ? lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nvf), b.subarray(v.e, x.e)])) : null;
   }
   function clean(b, s, e, depth) {
-    if (depth > 48) return null;
-    // 无 marker 时仍允许 sponsor 卡扫描（实测该广告卡不带任何已知 marker）
-    if (!has(null, s, e) && find(b, SPONSOR_IMG, s, e) < 0) return null;
+    if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
     if (!fs) return null;
     const edits = new Map();
     for (const x of fs) {
-      if (x.w !== 2 || x.e - x.vs < 2) continue;
-      // sponsor 广告卡优先判定（不受 marker 索引是否命中的限制）
-      if (isSponsorCard(b, x)) { edits.set(x, DROP); continue; }
-      // 子树内无 marker 时通常跳过；但若含 sponsor 卡则仍需递归深入定位
-      if (!has(null, x.vs, x.e) && !(SPONSOR_PRESENT && find(b, SPONSOR_IMG, x.vs, x.e) >= 0)) continue;
+      if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
@@ -490,10 +583,98 @@
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
+        const cf5 = clean(b, f5.vs, f5.e, 1);
+        if (cf5) edits.set(f5, lenField(5, cf5));
         if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
     return clean(b, s, e, 0);
+  }
+  /* v1.21：顶部频道栏「强推专题标签」删除（新剧 / 活动专题频道被服务器标成默认频道后，App 会自动插进你的标签栏）。
+     判定（必须同时满足）：频道条目（带 navi_addchan_btn_）+ 字段5=1（默认放进标签栏）+ 字段7=2（网页频道）+ 字段13 的网址是 /s/topic/ 或 /magic-act/ 专题页。
+     只在 GetChannelList 响应（含 EditChannelListActivity）里生效；任何解析不确定都原样放行。 */
+  function txChanClean(b, s0, e0) {
+    const KEY = [110, 97, 118, 105, 95, 97, 100, 100, 99, 104, 97, 110, 95, 98, 116, 110, 95];
+    function hasKey(s, e) {
+      const lim = e - KEY.length;
+      for (let i = s; (i = b.indexOf(110, i)) >= 0 && i <= lim; i++) {
+        let ok = true;
+        for (let j = 1; j < KEY.length; j++) if (b[i + j] !== KEY[j]) { ok = false; break; }
+        if (ok) return true;
+      }
+      return false;
+    }
+    let P = 0;
+    function rd(p, e) {
+      let x = 0, m = 1, c;
+      do { if (p >= e || m > 72057594037927936) return -1; c = b[p++]; x += (c & 127) * m; m *= 128; } while (c & 128);
+      P = p; return x;
+    }
+    function fields(s, e) {
+      const out = []; let p = s;
+      while (p < e) {
+        const ts = p, k = rd(p, e); if (k < 8) return null; p = P;
+        const f = Math.floor(k / 8), w = k % 8;
+        if (w === 0) { const v = rd(p, e); if (v < 0) return null; out.push({ f: f, w: w, s: ts, vs: p, e: P, v: v }); p = P; }
+        else if (w === 2) { const l = rd(p, e); if (l < 0 || P + l > e) return null; out.push({ f: f, w: w, s: ts, vs: P, e: P + l }); p = P + l; }
+        else if (w === 1 || w === 5) { const n = w === 1 ? 8 : 4; if (p + n > e) return null; out.push({ f: f, w: w, s: ts, vs: p, e: p + n }); p += n; }
+        else return null;
+      }
+      return p === e ? out : null;
+    }
+    function enc(v) { const a = []; while (v >= 128) { a.push((v % 128) | 128); v = Math.floor(v / 128); } a.push(v); return new Uint8Array(a); }
+    function cat(parts) { let n = 0; for (const x of parts) n += x.length; const o = new Uint8Array(n); let k = 0; for (const x of parts) { o.set(x, k); k += x.length; } return o; }
+    function asc(s, e) { let r = ""; for (let i = s; i < e; i++) { const c = b[i]; if (c < 32 || c > 126) return null; r += String.fromCharCode(c); } return r; }
+    function pushedTab(x) {
+      const k = fields(x.vs, x.e);
+      if (!k) return false;
+      let f5 = -1, f7 = -1, url = "", btn = false;
+      for (const z of k) {
+        if (z.f === 5 && z.w === 0) f5 = z.v;
+        else if (z.f === 7 && z.w === 0) f7 = z.v;
+        else if (z.f === 13 && z.w === 2) { const q = fields(z.vs, z.e), u = q && q.find(y => y.f === 2 && y.w === 2); if (u) url = asc(u.vs, u.e) || ""; }
+        else if (z.f === 17 && z.w === 2 && hasKey(z.vs, z.e)) btn = true;
+      }
+      return btn && f5 === 1 && f7 === 2 && /^https?:\/\/[^\/]+\/(?:s\/topic\/|magic-act\/)/.test(url);
+    }
+    function walk(s, e, d) {
+      if (d > 4 || !hasKey(s, e)) return null;
+      const fs = fields(s, e);
+      if (!fs) return null;
+      const parts = []; let last = s, changed = false;
+      for (const x of fs) {
+        if (x.w !== 2 || !hasKey(x.vs, x.e)) continue;
+        let rep;
+        if (pushedTab(x)) rep = new Uint8Array(0);
+        else { const r = walk(x.vs, x.e, d + 1); if (!r) continue; rep = cat([enc(x.f * 8 + 2), enc(r.length), r]); }
+        parts.push(b.subarray(last, x.s)); parts.push(rep); last = x.e; changed = true;
+      }
+      if (!changed) return null;
+      parts.push(b.subarray(last, e));
+      return cat(parts);
+    }
+    return walk(s0, e0, 0);
+  }
+  function txChanFrame(u8) {
+    if (u8.length < 200 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+    const total = ((u8[4] << 24) >>> 0) + (u8[5] << 16) + (u8[6] << 8) + u8[7], he = 16 + ((u8[8] << 8) | u8[9]);
+    if (total !== u8.length || he >= total) return null;
+    const body = txChanClean(u8, he, total);
+    if (!body) return null;
+    const out = new Uint8Array(he + body.length);
+    out.set(u8.subarray(0, he), 0); out.set(body, he);
+    const n = out.length; out[4] = (n >>> 24) & 255; out[5] = (n >>> 16) & 255; out[6] = (n >>> 8) & 255; out[7] = n & 255;
+    return out;
+  }
+  function isChanList(u8, s) {
+    const m = [69, 100, 105, 116, 67, 104, 97, 110, 110, 101, 108, 76, 105, 115, 116, 65, 99, 116, 105, 118, 105, 116, 121];
+    const lim = u8.length - m.length;
+    for (let i = s; (i = u8.indexOf(69, i)) >= 0 && i <= lim; i++) {
+      let ok = true;
+      for (let j = 1; j < m.length; j++) if (u8[i + j] !== m[j]) { ok = false; break; }
+      if (ok) return true;
+    }
+    return false;
   }
   function trpcFrame(u8) {
     if (u8.length < 16 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
@@ -501,51 +682,100 @@
     if (total !== u8.length || 16 + hl > total) return null;
     return { hs: 16, he: 16 + hl };
   }
+  // 设置主页（MVLSecondPageService/getMVLPage，page_setting）：里面有「存储空间管理」「播放设置」
+  const SET_MARK_A = utf8("clear_system_cache"), SET_MARK_B = utf8("playing_setting");
+  const SIMPLE_CHOICE_KEY = "simple_mode_choice";
+  // 选项值猜的：App 处理这个复选框时会核对值，对不上只记日志「value is not matched」，不会出错
+  const SIMPLE_CHOICES = [
+    ["simple", "精简模式（值 simple）"],
+    ["standard", "标准模式（值 standard）"],
+    ["normal", "标准模式（值 normal）"],
+    ["simple_mode", "精简模式（值 simple_mode）"],
+    ["1", "精简模式（值 1）"],
+    ["0", "标准模式（值 0）"]
+  ];
+  function kv(k, v) { return concat([lenField(1, utf8(k)), lenField(2, utf8(v))]); }
+  function settingItem(id, type, kvs, report, ops) {
+    return lenField(1, concat([
+      lenField(1, utf8(id)), lenField(2, utf8(type)),
+      concat(kvs.map(([k, v]) => lenField(3, kv(k, v)))),
+      lenField(5, concat([lenField(1, utf8("report_all")), lenField(2, concat([lenField(1, utf8(report)), lenField(2, kv("eid", report))]))])),
+      lenField(6, concat([lenField(1, utf8("all")), lenField(2, concat([
+        lenField(1, kv("key", "")), lenField(1, kv("op_checkbox_key", ops.checkbox || "")),
+        lenField(1, kv("op_switch_key", "")), lenField(1, kv("url", ops.url || ""))].concat(ops.checkbox ? [ev(40), ev(80)] : []))) ])),
+      lenField(8, new Uint8Array(0))
+    ]));
+  }
+  function settingGroup(id, title, items) {
+    return concat([lenField(1, utf8(id)), lenField(2, utf8("setting_group")), lenField(3, kv("title", title)),
+      lenField(4, concat([lenField(1, utf8("list")), lenField(2, concat(items))]))]);
+  }
+  // 设置主页：最上面加一个直达「界面功能设置」的入口
+  function uiPathEntryGroup() {
+    return settingGroup("hey_simple_mode_test", "", [settingItem("hey_simple_mode_test.list.0", "item_scheme",
+      [["title", "界面功能设置"]], "ui_path_opt_setting", { url: "txvideo://v.qq.com/UIPathOptSettingActivity" })]);
+  }
+  // 「界面功能设置」页（page_ui_path_opt_setting）：服务器给的是空页（帧头里带错误 bypass conf list is empty），
+  // 脚本换成正常页面：一组「模式选择」，选项值猜的（App 会核对值，对不上只记日志）
+  const UIPATH_EMPTY = utf8("page_id=page_ui_path_opt_setting");
+  function uiPathPage(u8) {
+    const hl = (u8[8] << 8) | u8[9], hs = 16, he = 16 + hl;
+    if (he !== u8.length) return null; // 只处理没有正文的空页
+    const hd = parse(u8, hs, he);
+    if (!hd) return null;
+    const keepHd = concat(hd.filter(x => x.f !== 5 && x.f !== 6).map(x => u8.subarray(x.s, x.e)));
+    const items = SIMPLE_CHOICES.map(([val, title], i) => settingItem("hey_mode_choice.list." + i, "item_checkbox",
+      [["item_key", val], ["title", title], ["subtitle", i ? "[]" : '[{"content":"Hey腾讯视频！补的选项。挨个点，点中对的那个 App 会提示「请上划退出腾讯视频App后重启进入」。","op_key":"","color_token":"C2"}]']],
+      SIMPLE_CHOICE_KEY, { checkbox: SIMPLE_CHOICE_KEY }));
+    const body = lenField(1, concat([lenField(1, utf8("normal")), lenField(2, lenField(1, settingGroup("hey_mode_choice", "模式选择", items)))]));
+    const out = concat([u8.subarray(0, 16), keepHd, body]);
+    put32(out, 4, out.length);
+    out[8] = (keepHd.length >> 8) & 255; out[9] = keepHd.length & 255;
+    return out;
+  }
+  // 结构：{1:{1:"normal", 2:{1:分组, 1:分组, …}}}，把我们的分组放到第一个
+  function addSimpleModeGroup(u8, bs) {
+    if (find(u8, utf8("hey_simple_mode_test"), bs, u8.length) >= 0) return null;
+    const top = parse(u8, bs, u8.length);
+    if (!top) return null;
+    for (const t of top) {
+      if (t.f !== 1 || t.w !== 2) continue;
+      const tf = parse(u8, t.vs, t.e);
+      const nm = tf && tf.find(z => z.f === 1 && z.w === 2), box = tf && tf.find(z => z.f === 2 && z.w === 2);
+      if (!nm || !box || ascii(u8, nm.vs, nm.e) !== "normal") continue;
+      const bf = parse(u8, box.vs, box.e);
+      if (!bf || !bf.some(z => z.f === 1 && z.w === 2)) continue;
+      const nbox = lenField(2, concat([lenField(1, uiPathEntryGroup()), u8.subarray(box.vs, box.e)]));
+      const m1 = new Map(); m1.set(box, nbox);
+      const nt = lenField(1, rebuild(u8, t.vs, t.e, tf, m1));
+      const m0 = new Map(); m0.set(t, nt);
+      return concat([u8.subarray(0, bs), rebuild(u8, bs, u8.length, top, m0)]);
+    }
+    return null;
+  }
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    const spClean = cleanSplashTrpc(u8);
+    if (spClean) return gz ? gzip(spClean) : spClean;
     const fr = trpcFrame(u8);
     if (!fr) return null;
-    indexMarkers(u8, fr.he, u8.length);
-    SPONSOR_PRESENT = find(u8, SPONSOR_IMG, fr.he, u8.length) >= 0;
-    const body = transform(u8, fr.he, u8.length);
-    if (DEBUG) {
-      const sk = ["splash", "ad_splash", "SpaServerData", "adSlots", "has_ad", "adList"];
-      const hits = sk.filter(k => find(u8, utf8(k), fr.he, u8.length) >= 0);
-      console.log("txvideo trpc resp markers=" + ALL.length + " changed=" + !!body + (hits.length ? " ADKEYS=" + hits.join(",") : ""));
+    if (ENABLE_CUT_TABS && fr.he === u8.length && find(u8, UIPATH_EMPTY, fr.hs, fr.he) >= 0) {
+      const up = uiPathPage(u8);
+      if (up) return gz ? gzip(up) : up;
     }
+    if (ENABLE_CUT_TABS && find(u8, SET_MARK_A, fr.he, u8.length) >= 0 && find(u8, SET_MARK_B, fr.he, u8.length) >= 0) {
+      const so = addSimpleModeGroup(u8, fr.he);
+      if (so) { put32(so, 4, so.length); return gz ? gzip(so) : so; }
+    }
+    if (u8.length > 4500 && isChanList(u8, fr.he)) { const rc = txChanFrame(u8); return rc ? (gz ? gzip(rc) : rc) : null; }
+    indexMarkers(u8, fr.he, u8.length);
+    const body = transform(u8, fr.he, u8.length);
     if (!body) return null;
     const out = concat([u8.subarray(0, fr.he), body]);
     put32(out, 4, out.length);
     return gz ? gzip(out) : out;
   }
-  // 从 tRPC 请求体里取 func 名（Response Script 里也能拿到 $request.body）
-  function reqFunc(raw) {
-    let u8 = raw;
-    if (!u8 || u8.length < 16) return null;
-    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); }
-    const fr = trpcFrame(u8);
-    if (!fr) return null;
-    const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
-    return fn ? ascii(u8, fn.vs, fn.e) : null;
-  }
-  // 保留原响应的 tRPC 头，body 置空：让客户端认为"本次无开屏广告"，
-  // 而不是把网络错误当作"拉取失败 -> 用缓存"。
-  function emptyTrpcResponse(raw, reqRaw) {
-    let u8 = raw, gz = false;
-    if (u8 && u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
-    let fr = u8 && u8.length >= 16 ? trpcFrame(u8) : null;
-    if (!fr && reqRaw && reqRaw.length >= 16) {
-      // 服务端若返回非 tRPC（错误页/空体），用请求头的帧头造一个空包兜底
-      const rf = trpcFrame(reqRaw);
-      if (rf) { u8 = reqRaw.slice(0, rf.he); fr = { hs: 16, he: u8.length }; gz = false; }
-    }
-    if (!fr) return null;
-    const out = u8.slice(0, fr.he);
-    put32(out, 4, out.length);
-    return gz ? gzip(out) : out;
-  }
-
   function onTrpcRequest(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
@@ -553,8 +783,7 @@
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (DEBUG) console.log("txvideo trpc req func=" + func + " block=" + (BLOCK_FUNCS.indexOf(func) >= 0));
-    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && find(u8, utf8("bottom"), fr.he, u8.length) >= 0) {
+    if ((ENABLE_CUT_TABS || TAB_HAOPIAN) && func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && find(u8, utf8("bottom"), fr.he, u8.length) >= 0) {
       const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
       if (kp >= 0) {
         const out = u8.slice();
@@ -572,7 +801,6 @@
       }
     }
     if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
-    if (DEBUG) console.log("txvideo trpc req MUTATE " + func);
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
     for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
     return gz ? gzip(out) : out;
@@ -745,138 +973,232 @@
     }
     return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
-  // ---------------- jce:129513 全局广告配置包 ----------------
-  // 内层有一段 JCE type-7 字符串，内容是明文 JSON：
-  //   {"appConfig":{…},"splashConfig":{…},"pendantAdConfig":{…},"templateConfig":{…},"configId":"…",…}
-  // 开屏就是照着 splashConfig 这几个开关走的：splashAdClose / enableHotLaunchSplashAd 关掉后，
-  // 客户端既不请求开屏素材、也不渲染本地缓存的那一条。
-  // 只改开屏与挂件相关字段，其余（enableNewSdk、各 timeout、QUIC 策略等）原样保留；
-  // 字符串长度前缀与外层各段长度全部重算，所以改完可以变长。
-  const APP_CONFIG_SPLASH = {
-    splashAdClose: true,
-    enableHotLaunchSplashAd: false,
-    enableColdLaunchContinueSelectSpa: false,
-    enableHotLaunchContinueSelectSpa: false,
-    disableLocalOrderSelection: true,
-    enableNoCacheOnlineSelect: false,
-    enableLocalSelectionOptimize: false,
-    enableParallelSelectLocalCPM: false,
-    isLocalOptimizing: false,
-    isRealTimeLocalOptimizing: false,
-    isRealtimeBestOrderEnable: false,
-    enableSplashUseDiffvMindServer: false,
-    isSupportMergeLongTermSplashAd: false,
-    mergeLongTermSplashAdMaxSize: 0,
-    isLandscapeHotStartSplashOpen: false,
-    enableSplashFullScreenClick: false,
-    splashPreloadRetryTimes: 0,
-    splashCpmMaxRetrytimes: 0,
-    splashRealtimePollMaxRetryTimes: 0,
-    splashShakeFactorX: "0",
-    splashShakeFactorY: "0",
-    splashShakeFactorZ: "0"
-  };
-  function fixAppConfig(b, s, e) {
-    const js = find(b, utf8('{"appConfig"'), s, e);
-    if (js < 0 || js - 4 < s) return null;
-    const declared = u32(b, js - 4);
-    // 字符串 / 转义感知的括号配对找 JSON 结尾
-    let p = js, depth = 0, inStr = false, esc = false, je = -1;
-    for (; p < e; p++) {
-      const c = b[p];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (c === 0x5c) esc = true;
-        else if (c === 0x22) inStr = false;
-      } else {
-        if (c === 0x22) inStr = true;
-        else if (c === 0x7b) depth++;
-        else if (c === 0x7d) { depth--; if (depth === 0) { je = p + 1; break; } }
-      }
-    }
-    // 4 字节长度前缀必须正好等于 JSON 长度，否则这不是我们要的字符串字段
-    if (je < 0 || je - js !== declared) return null;
-    let cfg;
-    try { cfg = JSON.parse(new TextDecoder().decode(b.subarray(js, je))); }
-    catch (x) { return null; }
-    if (!cfg || typeof cfg !== "object" || !cfg.splashConfig || typeof cfg.splashConfig !== "object") return null;
 
-    const before = JSON.stringify(cfg);
-    const sc = cfg.splashConfig;
-    for (const k in APP_CONFIG_SPLASH) {
-      if (Object.prototype.hasOwnProperty.call(sc, k)) sc[k] = APP_CONFIG_SPLASH[k];
-    }
-    if (cfg.pendantAdConfig && typeof cfg.pendantAdConfig === "object") {
-      cfg.pendantAdConfig.openStatus = false;
-      cfg.pendantAdConfig.showTimesPerDay = 0;
-    }
-    if (cfg.templateConfig && typeof cfg.templateConfig === "object") cfg.templateConfig.enableSplashTemplate = false;
-    // configId 年份推到 2099：客户端认为本地配置已是最新，不会再用服务端配置覆盖我们改过的开关
-    if (typeof cfg.configId === "string" && /^\d{4}-/.test(cfg.configId)) cfg.configId = "2099-" + cfg.configId.slice(5);
+  const JCE_AD_SDK_CONFIG = 129513;
 
-    const after = JSON.stringify(cfg);
-    if (after === before) return null;
-    const nb = utf8(after);
-    const out = concat([b.subarray(s, js - 4), new Uint8Array(4), nb, b.subarray(je, e)]);
-    put32(out, js - 4 - s, nb.length);
-    if (DEBUG) console.log("txvideo appconfig splash fixed json " + (je - js) + "→" + nb.length);
-    return out;
-  }
-  function fixAppConfigOrContent(b, s, e) {
-    const r = fixAppConfig(b, s, e);
-    if (r) return r;
-    // 兜底：JSON 结构变了才走内容扫描；解析失败一律放行，绝不产出错乱字节
-    try { return fixByContent(b, s, e); }
-    catch (x) { if (DEBUG) console.log("txvideo appconfig fallback skip: " + x); return null; }
+  function hasAscii(b, s, e, str) {
+    return find(b, utf8(str), s, e) >= 0;
   }
 
-  // 通用：按 JCE 内容特征定位广告列表并清空（不依赖命令号语义）
-  function fixByContent(b, s, e) {
-    let marker = null;
-    for (const m of AD_MARKERS) { if (find(b, utf8(m), s, e) >= 0) { marker = m; break; } }
-    if (!marker) return null;
-    const fs = jFields(b, s, e), edits = new Map();
-    // 清空所有"非空 simple list(tag 9) 且内含广告 marker"的字段
-    for (const x of fs) {
-      if (x.t !== 9 || jInt(b, x.vs) <= 0) continue;
-      if (find(b, utf8(marker), x.vs, x.e) < 0) continue;
-      edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+  function jStrEnc(tag, d) {
+    if (d.length < 256) return concat([new Uint8Array(jHeadEnc(tag, 6).concat([d.length])), d]);
+    const h = new Uint8Array(jHeadEnc(tag, 7).concat([0, 0, 0, 0]));
+    put32(h, h.length - 4, d.length);
+    return concat([h, d]);
+  }
+
+  function jUtf8Str(b, x) {
+    if (x.t === 6) return text(b, x.vs + 1, x.e);
+    if (x.t === 7) return text(b, x.vs + 4, x.e);
+    return null;
+  }
+
+  function fixAdSdkConfig(b, s, e) {
+    const fs = jFields(b, s, e);
+    const jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
+    if (!jf) return null;
+    const js = jUtf8Str(b, jf);
+    if (!js) return null;
+    let o;
+    try { o = JSON.parse(js); } catch (_) { return null; }
+    if (!o || typeof o !== "object" || !o.splashConfig) return null;
+    const sp = o.splashConfig;
+    sp.splashAdClose = true;
+    sp.coldLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.splashRealtimePollTimeout = 0;
+    sp.hotSplashRealtimePollTimeout = 0;
+    sp.splashPreloadTimeout = 15;
+    sp.splashPreloadDelay = 0;
+    sp.splashPreloadInterval = 15;
+    sp.splashShakeFactorX = "999";
+    sp.splashShakeFactorY = "999";
+    sp.splashShakeFactorZ = "999";
+    sp.splashCpmMaxRetrytimes = 0;
+    sp.splashRealtimePollMaxRetryTimes = 0;
+    sp.splashPreloadRetryTimes = 0;
+    sp.enableLocalSelectionOptimize = false;
+    sp.isLocalOptimizing = false;
+    sp.videoDownloadStrategy = 0;
+    sp.enableColdLaunchContinueSelectSpa = false;
+    sp.enableHotLaunchContinueSelectSpa = false;
+    sp.enableHotLaunchSplashAd = false;
+    sp.enableSplashUseDiffvMindServer = false;
+    sp.enableSplashFullScreenClick = false;
+    sp.enableParallelSelectLocalCPM = false;
+    sp.isLandscapeHotStartSplashOpen = false;
+    sp.isRealTimeLocalOptimizing = false;
+    sp.isRealtimeBestOrderEnable = false;
+    sp.enableNoCacheOnlineSelect = false;
+    sp.isSupportOnlineSelectCPD = false;
+    sp.isSupportMergeLongTermSplashAd = false;
+    sp.mergeLongTermSplashAdMaxSize = 0;
+    sp.disableLocalOrderSelection = true;
+    sp.isQuicNetworkFrame = false;
+    sp.splashQuicStrategy = 0;
+    if (o.richMediaConfig && typeof o.richMediaConfig === "object") o.richMediaConfig.splashRichAdTimeoutInterval = 0;
+    if (o.pendantAdConfig && typeof o.pendantAdConfig === "object") {
+      o.pendantAdConfig.openStatus = false;
+      o.pendantAdConfig.showTimesPerDay = 0;
+      o.pendantAdConfig.openPage = [];
     }
-    if (!edits.size) return null;
-    if (DEBUG) console.log("txvideo jce content-strip marker=" + marker + " fields=" + edits.size);
+    if (o.feedAdConfig && typeof o.feedAdConfig === "object") {
+      o.feedAdConfig.enableFilterCachedFeedsAd = true;
+      o.feedAdConfig.enableImmersiveAdFloatButton = false;
+    }
+    if (o.focusAdConfig && typeof o.focusAdConfig === "object") {
+      o.focusAdConfig.focusShakeFactorX = 999;
+      o.focusAdConfig.focusShakeFactorY = 999;
+      o.focusAdConfig.focusShakeFactorZ = 999;
+    }
+    if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") {
+      o.insideVideoAdConfig.enableVideoCache = false;
+      o.insideVideoAdConfig.maxVideoCacheCount = 0;
+      o.insideVideoAdConfig.maxRewardAdCacheCount = 0;
+      o.insideVideoAdConfig.insideShakeFactorX = "999";
+      o.insideVideoAdConfig.insideShakeFactorY = "999";
+      o.insideVideoAdConfig.insideShakeFactorZ = "999";
+    }
+    if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPagePreload = false;
+    if (o.templateConfig && typeof o.templateConfig === "object") o.templateConfig.enableSplashTemplate = false;
+    // configId 年份推到 2099（本仓自定义）：客户端认为本地配置已最新，不用服务端配置覆盖改过的开关
+    if (typeof o.configId === "string" && /^\d{4}-/.test(o.configId)) o.configId = "2099-" + o.configId.slice(5);
+    const edits = new Map();
+    edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
     return jRebuild(b, s, e, fs, edits);
   }
 
-  function onJce(raw) {
-    const b = raw, n = b.length;
-    if (DEBUG) {
-      const cmd0 = (n > 10 ? ((b[8] << 16) | (b[9] << 8) | b[10]) : -1);
-      const mk = AD_MARKERS.filter(m => find(b, utf8(m), 0, n) >= 0);
-      console.log("txvideo jce resp len=" + n + " cmd=" + cmd0 + " markers=" + mk.join(","));
+  // Clean 0x09 0x30 tRPC GetSplashPreload & GetSplashRealtimePoll frames (works on both iacc.qq.com inner tRPC and i.video.qq.com raw tRPC)
+  function cleanSplashTrpc(u8) {
+    if (!u8 || u8.length < 60 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+    const total = u32(u8, 4);
+    const he = 16 + ((u8[8] << 8) | u8[9]);
+    if (total !== u8.length || he >= total) return null;
+
+    const isPreload =
+      hasAscii(u8, 16, he, "GetSplashPreload") ||
+      (u8.length > 300 && hasAscii(u8, he, Math.min(total, he + 6000), "ad_report_params") && (hasAscii(u8, he, total, "0-1440") || hasAscii(u8, he, total, "#aid:")));
+
+    const isRealtime = !isPreload && (
+      hasAscii(u8, 16, he, "GetSplashRealtimePoll") ||
+      (hasAscii(u8, he, Math.min(total, he + 1200), "lv_material_group=") && (hasAscii(u8, he, total, "AdOpenAppAction") || hasAscii(u8, he, total, "pgdt.gtimg.cn") || hasAscii(u8, he, total, "adsmind.")))
+    );
+
+    const isFollowHeart = !isPreload && !isRealtime && (
+      hasAscii(u8, he, total, "follow-heart/center.html") ||
+      hasAscii(u8, he, total, "pendant_animation_frequency_exposure")
+    );
+
+    if (!isPreload && !isRealtime && !isFollowHeart) return null;
+
+    const top = parse(u8, he, total);
+    if (!top) return null;
+    const f2 = top.find(x => x.f === 2 && x.w === 2);
+    if (!f2) return null;
+    const l2 = parse(u8, f2.vs, f2.e);
+    if (!l2 || isFollowHeart) {
+      const edits = new Map();
+      edits.set(f2, lenField(2, new Uint8Array(0)));
+      const body = rebuild(u8, he, total, top, edits);
+      if (!body) return null;
+      const out = concat([u8.subarray(0, he), body]);
+      put32(out, 4, out.length);
+      return out;
     }
-    if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
-    const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    let fix = cmd === JCE_APP_CONFIG ? fixAppConfigOrContent : cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
-    // 未命中已知命令号时，对新命令表做内容特征扫描
-    if (!fix && JCE_CONTENT_SCAN.indexOf(cmd) >= 0) fix = fixByContent;
-    if (!fix) {
-      if (DEBUG && n > 100) {
-        const marks = AD_MARKERS.filter(m => find(b, utf8(m), 0, n) >= 0);
-        if (marks.length) console.log("txvideo jce UNHANDLED cmd=" + cmd + " markers=" + marks.join(","));
+
+    if (isPreload) {
+      // Keep every daily schedule date string (l3.f=1 -> l4.f=1 YYYY-MM-DD) with 0 slots & 0 orders, and strip cached order IDs (l2.f=4), forcing QAdSDK to overwrite local disk cache
+      const f6 = l2.find(x => x.f === 6 && x.w === 2);
+      const dayParts = [];
+      const seenDates = new Set();
+      if (f6 && f6.e > f6.vs) {
+        const l3 = parse(u8, f6.vs, f6.e);
+        if (l3) {
+          for (const d of l3) {
+            if (d.f !== 1 || d.w !== 2) continue;
+            const l4 = parse(u8, d.vs, d.e);
+            const dt = l4 && l4.find(z => z.f === 1 && z.w === 2);
+            if (dt && dt.e > dt.vs) {
+              const ds = ascii(u8, dt.vs, dt.e);
+              if (ds && !seenDates.has(ds)) {
+                seenDates.add(ds);
+                dayParts.push(lenField(1, u8.subarray(dt.s, dt.e)));
+              }
+            }
+          }
+        }
       }
-      return null;
+      const baseMs = Date.now() + 8 * 3600 * 1000;
+      for (let off = -1; off <= 5; off++) {
+        const iso = new Date(baseMs + off * 86400000).toISOString().slice(0, 10);
+        if (!seenDates.has(iso)) {
+          seenDates.add(iso);
+          dayParts.push(lenField(1, lenField(1, utf8(iso))));
+        }
+      }
+      const emptySchedule = lenField(6, concat(dayParts));
+      const kept = l2.filter(x => x.f !== 4 && x.f !== 6).map(x => u8.subarray(x.s, x.e));
+      kept.push(emptySchedule);
+      const edits = new Map();
+      edits.set(f2, lenField(2, concat(kept)));
+      const body = rebuild(u8, he, total, top, edits);
+      if (!body) return null;
+      const out = concat([u8.subarray(0, he), body]);
+      put32(out, 4, out.length);
+      return out;
     }
+
+    // isRealtime: strip sub-fields 5, 6, 7 (realtime primary & backup ad orders), preserving trace/cookie metadata 1, 2, 4
+    if (!l2.some(x => (x.f === 5 || x.f === 6 || x.f === 7) && x.e > x.vs)) return null;
+    const kept = l2.filter(x => x.f !== 5 && x.f !== 6 && x.f !== 7).map(x => u8.subarray(x.s, x.e));
+    const edits = new Map();
+    edits.set(f2, lenField(2, concat(kept)));
+    const body = rebuild(u8, he, total, top, edits);
+    if (!body) return null;
+    const out = concat([u8.subarray(0, he), body]);
+    put32(out, 4, out.length);
+    return out;
+  }
+
+  function onIacc(raw) {
+    const b = raw, n = b.length;
+    if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
+
+    const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
+    const jceFix =
+      cmd === JCE_TEEN_CONFIG ? fixTeenConfig :
+      cmd === JCE_PLAY_TIPS ? fixPlayTips :
+      JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds :
+      cmd === JCE_PAUSE_AD ? fixPauseAd :
+      cmd === JCE_AD_SDK_CONFIG ? fixAdSdkConfig :
+      cmd === JCE_SPLASH ? fixSplash : null;
+
     const inner = gunzip(b.subarray(gz, n - 1));
     const m = inner.length;
-    if (u32(b, gz - 4) !== m || m < 18 || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
-    const top = jFields(inner, 16, m - 1), body = top.find(x => x.tag === 1 && x.t === 13);
+    if (u32(b, gz - 4) !== m || m < 18) return null;
+
+    // Branch 1: New QAdSDK (220269+) 0x09 0x30 tRPC tunnelled inside iacc.qq.com 0x13...0x03 envelope (e.g. cmd 0x01626c = 90732)
+    if (inner[0] === 0x09 && inner[1] === 0x30) {
+      const ni = cleanSplashTrpc(inner);
+      if (!ni) return null;
+      const head = b.slice(0, gz);
+      put32(head, gz - 4, ni.length);
+      const out = concat([head, gzip(ni), new Uint8Array([0x03])]);
+      put32(out, 1, out.length);
+      return out;
+    }
+
+    // Branch 2: Classic 0x26...0x28 JCE envelope (splashConfig 129513, pause ad 129196, roll ads 129278/130273, teen 89738, splash 129279)
+    if (!jceFix || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
+    const top = jFields(inner, 16, m - 1);
+    const body = top.find(x => x.tag === 1 && x.t === 13);
     if (!body) return null;
     jHead(inner, body.vs);
     const bl = jInt(inner, VP), bs = VP;
     if (bs + bl !== body.e) return null;
-    const nb = fix(inner, bs, bs + bl);
+    const nb = jceFix(inner, bs, bs + bl);
     if (!nb) return null;
     const ni = concat([inner.subarray(0, body.s), jSimpleList(1, nb), inner.subarray(body.e, m)]);
     put32(ni, 1, ni.length);
@@ -887,38 +1209,6 @@
     return out;
   }
 
-  // Loon Build 988+ 提供原生 gzip/ungzip；旧版本回退到内置实现
-  function gunzip(b) {
-    if (typeof $utils !== "undefined" && typeof $utils.ungzip === "function") return $utils.ungzip(b);
-    return gunzipFallback(b);
-  }
-  function gzip(d) {
-    if (typeof $utils !== "undefined" && typeof $utils.gzip === "function") return $utils.gzip(d);
-    return gzipFallback(d);
-  }
-
-  const SIMPLE_KEY = "simple_mode_config";
-  function patchSimpleMode(js) {
-    let o;
-    try { o = JSON.parse(js); } catch (x) { return null; }
-    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
-    const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
-    if (o.enable === 1 && fc.enable === 1 && fc.tab_bar_cut_enable === 1 && fc.tab_bar_cut_whitelist === TAB_CUT_WHITELIST) return null;
-    fc.enable = 1;
-    fc.tab_bar_cut_enable = 1;
-    fc.tab_bar_cut_whitelist = TAB_CUT_WHITELIST;
-    o.enable = 1;
-    o.feature_config = fc;
-    return JSON.stringify(o);
-  }
-
-  function simpleModeJson() {
-    return JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 1, tab_bar_cut_enable: 1, tab_bar_cut_whitelist: TAB_CUT_WHITELIST } });
-  }
-  function simpleModeEntry() {
-    const v = concat([lenField(1, utf8(simpleModeJson())), ev(16), ev(11276), lenField(4, utf8(SIMPLE_KEY))]);
-    return concat([lenField(1, utf8(SIMPLE_KEY)), lenField(2, v)]);
-  }
   function patchNoQuic(js) {
     let o;
     try { o = JSON.parse(js); } catch (x) { return null; }
@@ -938,197 +1228,284 @@
     o.enableHdns = false;
     return JSON.stringify(o);
   }
-   const AB_PATCH = { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
-  const AB_NEEDLES = [utf8(SIMPLE_KEY), utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
+  const AB_PATCH = { ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
+  // QAdSDK 在 GetTabRemoteConfig 中的开屏超时、Mosaic 互动开屏引擎、QUIC 裸 IP 与摇一摇阈值覆写表
+  const AB_RAW_OVERRIDES = {
+    iqad_splash_cold_launch_total_timeout_interval_ms: "0",
+    iqad_splash_hot_launch_total_timeout_interval_ms: "0",
+    iqad_splash_real_time_pull_cold_hold_time: "0",
+    iqad_splash_real_time_pull_hot_hold_time: "0",
+    iqad_splash_local_logic_cold_reserve_time: "0",
+    iqad_splash_local_logic_hot_reserve_time: "0",
+    iqad_splash_enable_mosaic_engine: "0",
+    iqad_splash_dynamic_native_render_template_id_list: '{"cold":[],"hot":[]}',
+    iqad_splash_out_launch_from_match_rules: "[]",
+    iqad_splash_pip_hot_splash_config: '{"forbid_pip_hot_splash":1,"min_background_time":99999999}',
+    iqad_splash_best_order_download: "0",
+    iqad_splash_longterm_order_max_size_normal: "0",
+    iqad_splash_longterm_order_max_size_lower: "0",
+    iqad_common_try_to_use_quic: "0",
+    iqad_splash_enable_save_quic_cert: "0",
+    iqad_splash_quic_default_ip: "",
+    iqad_splash_quic_connect_timeout: "0",
+    iqad_splash_quic_total_timeout: "0",
+    iqad_splash_quic_idle_timeout: "0",
+    iqad_common_can_use_quic_with_302_redirect_domains: "[]",
+    iqad_common_can_use_quic_without_302_redirect_domains: "[]",
+    qad_feed_focus_shake_factor_config: '{"shakeFactorX":999,"shakeFactorY":999,"shakeFactorZ":999}',
+    iqad_feed_immersive_pendant_show_times_per_day: "0",
+    iqad_feed_immersive_pendant_open_page: "[]"
+  };
+  // QAdSDK 在 GetTabToggle 中的布尔枚举开关覆写表（1 = "0"/false 关闭，2 = "1"/true 开启）
+  const AB_TOGGLE_OVERRIDES = {
+    iqad_splash_forbid_splash: 2,
+    iqad_common_enable_clean_ad_cache: 2,
+    iqad_splash_use_pb_request: 1,
+    iqad_splash_pb_request_force_quic: 1,
+    iqad_splash_pb_quic_use_cached_ip: 1,
+    iqad_splash_use_pb_quic_default_ip: 1,
+    iqad_splash_enable_quic_preconnect: 1,
+    iqad_common_delay_cgi_quic_register_after_splash: 1,
+    iqad_splash_enable_use_mosaic_custom_player: 1,
+    iqad_splash_enable_preload_splash_container_view: 1,
+    iqad_splash_enable_pre_set_splash_window_level: 1,
+    iqad_splash_hot_splash_show_when_enter_foreground: 1,
+    iqad_reward_enable_show_pendant_in_immersive_list: 1,
+    iqad_feed_detail_page_enable_kmm_ad: 1,
+    iqad_feed_detail_page_enable_kmm_pad_ad: 1
+  };
+  // App 远程开关里的「简洁模式」带一个底栏裁剪功能：开关列表里没有就补一条，有就改成我们的白名单。
+  const TAB_CUT_KEY = "simple_mode_config";
+  function tabCutJson(js) {
+    let o = {};
+    try { if (js) o = JSON.parse(js) || {}; } catch (x) { o = {}; }
+    if (typeof o !== "object" || Array.isArray(o)) o = {};
+    const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+    lc.enable = 1;
+    lc.delay_create_tab_enable = 1;
+    if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
+    const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
+    fc.enable = 1;
+    fc.tab_bar_cut_enable = 1;
+    fc.tab_bar_cut_whitelist = TAB_CUT_LIST;
+    const out = { enable: 1, setting_enable: 1, launch_config: lc, feature_config: fc };
+    for (const k of Object.keys(o)) if (!(k in out)) out[k] = o[k];
+    return JSON.stringify(out);
+  }
+  function addTabCut(u8) {
+    const top = parse(u8, 0, u8.length);
+    if (!top) return null;
+    const keyB = utf8(TAB_CUT_KEY);
+    for (const x of top) {
+      if (x.f !== 3 || x.w !== 2 || find(u8, keyB, x.vs, x.e) < 0) continue;
+      const ef = parse(u8, x.vs, x.e);
+      const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+      if (!k || !v || ascii(u8, k.vs, k.e) !== TAB_CUT_KEY) continue;
+      const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+      const nj = tabCutJson(j ? text(u8, j.vs, j.e) : "");
+      const vm = new Map();
+      if (j) vm.set(j, lenField(1, utf8(nj)));
+      const nv = j ? rebuild(u8, v.vs, v.e, vf, vm) : concat([lenField(1, utf8(nj)), u8.subarray(v.vs, v.e)]);
+      const em = new Map(); em.set(v, lenField(2, nv));
+      const ex = new Map(); ex.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      return rebuild(u8, 0, u8.length, top, ex);
+    }
+    const TAB_CUT_EXP_ID = 11276; // 这个开关在服务器上的实验编号
+    const entry = concat([lenField(1, keyB), lenField(2, concat([lenField(1, utf8(tabCutJson(""))), ev(16), ev(TAB_CUT_EXP_ID), lenField(4, keyB)]))]);
+    return concat([u8, lenField(3, entry)]);
+  }
   function onAbConfig(raw) {
-    if (DEBUG) console.log("txvideo ab resp len=" + raw.length);
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const top = parse(u8, 0, u8.length);
     if (!top) return null;
     const edits = new Map();
-    let found = false;
     for (const x of top) {
-      if (x.f !== 3 || x.w !== 2 || !AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0)) continue;
+      if (x.f !== 3 || x.w !== 2) continue;
       const ef = parse(u8, x.vs, x.e);
       const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
       const key = k && v ? ascii(u8, k.vs, k.e) : null;
-      if (!key || !Object.prototype.hasOwnProperty.call(AB_PATCH, key)) continue;
+      if (!key) continue;
+      const isPatch = Object.prototype.hasOwnProperty.call(AB_PATCH, key);
+      const isRaw = !isPatch && Object.prototype.hasOwnProperty.call(AB_RAW_OVERRIDES, key);
+      if (!isPatch && !isRaw) continue;
       const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
-      if (!j) continue;
-      if (key === SIMPLE_KEY) found = true;
-      const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
-      if (!nj) continue;
-      const vm = new Map();
-      vm.set(j, lenField(1, utf8(nj)));
-      const nv = rebuild(u8, v.vs, v.e, vf, vm);
-      const em = new Map();
-      em.set(v, lenField(2, nv));
-      edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
-    }
-    if (DEBUG) {
-      console.log("txvideo ab found=" + found + " edits=" + edits.size);
-      // 诊断：列出配置体里与开屏/广告开关相关的 key，供下一轮精准掐断
-      const keys = ["splash", "Splash", "adsplash", "open_screen", "OpenScreen", "launch_show", "preload_pre", "splash_ad", "disable_ad", "ad_enable", "show_ad", "ad_switch"];
-      for (const k of keys) {
-        const kb = utf8(k); let hit = -1, n = 0;
-        while ((hit = find(u8, kb, hit + 1, u8.length)) >= 0 && n < 3) {
-          console.log("txvideo ab key[" + k + "] @" + hit + " ctx=" + text(u8, Math.max(0, hit - 12), Math.min(u8.length, hit + kb.length + 60)));
-          // dump 命中点周围完整可读配置块（JSON 片段），用于定位开屏/广告开关字段
-          const full = text(u8, Math.max(0, hit - 200), Math.min(u8.length, hit + kb.length + 500));
-          if (full) console.log("txvideo ab FULL[" + k + "] @" + hit + "=" + full);
-          n++;
+      if (isPatch) {
+        if (!j) continue;
+        const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
+        if (!nj) continue;
+        const vm = new Map();
+        vm.set(j, lenField(1, utf8(nj)));
+        const em = new Map();
+        em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+        edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      } else {
+        const wantStr = AB_RAW_OVERRIDES[key];
+        const curStr = j ? text(u8, j.vs, j.e) : null;
+        if (curStr === wantStr) continue;
+        const wb = utf8(wantStr);
+        let nv;
+        if (j && vf) {
+          const vm = new Map();
+          vm.set(j, lenField(1, wb));
+          nv = rebuild(u8, v.vs, v.e, vf, vm);
+        } else {
+          nv = concat([lenField(1, wb), u8.subarray(v.vs, v.e)]);
         }
+        const em = new Map();
+        em.set(v, lenField(2, nv));
+        edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
       }
     }
     let out = rebuild(u8, 0, u8.length, top, edits);
-    if (!out && !found && top.some(x => x.f === 1 && x.w === 0 && x.v === 100) && top.some(x => x.f === 3 && x.w === 2)) out = concat([u8, lenField(3, simpleModeEntry())]);
+    if (ENABLE_CUT_TABS && top.some(x => x.f === 1 && x.w === 0)) out = addTabCut(out || u8) || out;
     if (!out) return null;
     return gz ? gzip(out) : out;
   }
-
-  // rdelivery 配置：v1/sdkconfig/get 与 v3/config/pull
-  // 内容为文本(JSON/类JSON)，只做精确字段改写，避免误伤。
-  function onRdelivery(raw) {
+  function encodeToggleEntry(keyB, boolVal) {
+    return lenField(3, concat([
+      lenField(1, keyB),
+      lenField(2, concat([lenField(1, keyB), ev(16), ev(boolVal), ev(32), ev(48)]))
+    ]));
+  }
+  function onAbToggle(raw) {
     let u8 = raw, gz = false;
-    if (u8 && u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b) {
-      try { u8 = gunzip(u8); gz = true; } catch (x) { return null; }
+    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    if (!hasAscii(u8, 0, u8.length, "iqad_")) return null;
+    const top = parse(u8, 0, u8.length);
+    if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100)) return null;
+    const edits = new Map();
+    let sawForbidSplash = false;
+    for (const x of top) {
+      if (x.f !== 3 || x.w !== 2) continue;
+      const ef = parse(u8, x.vs, x.e);
+      const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+      const key = k && v ? ascii(u8, k.vs, k.e) : null;
+      if (!key || !Object.prototype.hasOwnProperty.call(AB_TOGGLE_OVERRIDES, key)) continue;
+      if (key === "iqad_splash_forbid_splash") sawForbidSplash = true;
+      const want = AB_TOGGLE_OVERRIDES[key];
+      const vf = parse(u8, v.vs, v.e);
+      const f2 = vf && vf.find(z => z.f === 2 && z.w === 0);
+      const f3 = vf && vf.find(z => z.f === 3 && z.w === 2);
+      if (f2 && f2.v === want && !f3) continue;
+      edits.set(x, encodeToggleEntry(u8.subarray(k.vs, k.e), want));
     }
-    let txt = "";
-    try { txt = new TextDecoder().decode(u8); } catch (x) { return null; }
-    if (!txt || txt.length > 200000) return null;
-    if (DEBUG) console.log("txvideo rdelivery len=" + txt.length + " gz=" + gz + " head=" + txt.substring(0, 60));
-    let out = txt, changed = false;
-    // tab_gray 置 false（原 Rewrite 逻辑的脚本版，覆盖 v3 路径）
-    if (/"tab_gray"\s*:\s*true/.test(out)) { out = out.replace(/("tab_gray"\s*:\s*)true/g, "$1false"); changed = true; }
-    if (!changed) return null;
-    const ob = utf8(out);
-    return gz ? gzip(ob) : ob;
+    let out = rebuild(u8, 0, u8.length, top, edits);
+    if (!sawForbidSplash) {
+      out = concat([out || u8, encodeToggleEntry(utf8("iqad_splash_forbid_splash"), 2)]);
+    }
+    if (!out) return null;
+    return gz ? gzip(out) : out;
+  }
+  function cleanRawSplashPb(u8, path) {
+    const isPreload = /\/GetSplashPreload$/i.test(path) ||
+      (u8.length > 200 && hasAscii(u8, 0, Math.min(u8.length, 6000), "ad_report_params") && (hasAscii(u8, 0, u8.length, "0-1440") || hasAscii(u8, 0, u8.length, "#aid:")));
+    const isRealtime = !isPreload && (/\/GetSplashRealtimePoll$/i.test(path) ||
+      (hasAscii(u8, 0, Math.min(u8.length, 1200), "lv_material_group=") && (hasAscii(u8, 0, u8.length, "AdOpenAppAction") || hasAscii(u8, 0, u8.length, "pgdt.gtimg.cn") || hasAscii(u8, 0, u8.length, "adsmind."))));
+    if (!isPreload && !isRealtime) return null;
+    // Wrap in temporary 16-byte 0x09 0x30 frame if raw PB is GetSplashRsp body, or direct l2 message
+    const top = parse(u8, 0, u8.length);
+    if (!top) return isRealtime ? new Uint8Array(0) : null;
+    const hasTopF2 = top.length <= 4 && top.some(x => x.f === 2 && x.w === 2) && !top.some(x => x.f === 6 && x.w === 2);
+    const wrapped = hasTopF2 ? u8 : lenField(2, u8);
+    const hdr = new Uint8Array(16);
+    hdr[0] = 0x09; hdr[1] = 0x30;
+    const fakeName = lenField(7, utf8(isPreload ? "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload" : "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll"));
+    const frame = concat([hdr, fakeName, wrapped]);
+    put32(frame, 4, frame.length);
+    frame[8] = (fakeName.length >> 8) & 255; frame[9] = fakeName.length & 255;
+    const cleaned = cleanSplashTrpc(frame);
+    if (!cleaned) return isRealtime ? new Uint8Array(0) : null;
+    const che = 16 + ((cleaned[8] << 8) | cleaned[9]);
+    const cbody = cleaned.subarray(che);
+    if (hasTopF2) return cbody;
+    const ctop = parse(cbody, 0, cbody.length);
+    const cf2 = ctop && ctop.find(x => x.f === 2 && x.w === 2);
+    return cf2 ? cbody.subarray(cf2.vs, cf2.e) : new Uint8Array(0);
+  }
+  function onPbAccessResponse(raw, path) {
+    let u8 = raw, gz = false;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    if (u8.length >= 16 && u8[0] === 0x09 && u8[1] === 0x30) return onTrpcResponse(raw);
+    const sp = cleanRawSplashPb(u8, path);
+    if (sp) return gz ? gzip(sp) : sp;
+    if (path && BLOCK_FUNCS.indexOf(path) >= 0) {
+      const empty = new Uint8Array(0);
+      return gz ? gzip(empty) : empty;
+    }
+    if (u8.length >= 64) {
+      indexMarkers(u8, 0, u8.length);
+      const body = transform(u8, 0, u8.length);
+      if (body) return gz ? gzip(body) : body;
+    }
+    return null;
   }
 
-
-  // 诊断（无副作用）：对大响应扫描广告关键词并打印命中点上下文，仅 console.log，不改数据、不拦截流程
-  const DIAG_AD_KEYS = [
-    "ad_", "_ad", "pause_ad", "广告", "adslot", "adSlot", "AdFeedInfo", "AdInfo",
-    "splash", "Splash", "ad_ssp", "mini_program", "MiniProgram", "weapp", "wxapp",
-    "sponsor", "carousel_focus", "outerPaster", "feed_ad", "reward_ad", "qzad", "gdt"
-  ];
-  function scanAdKeys(tag, u8) {
-    const n = u8.length;
-    for (let k = 0; k < DIAG_AD_KEYS.length; k++) {
-      const key = DIAG_AD_KEYS[k], kb = utf8(key), m = kb.length;
-      let cnt = 0;
-      for (let i = 0; i + m <= n && cnt < 4; i++) {
-        let ok = true;
-        for (let j = 0; j < m; j++) if (u8[i + j] !== kb[j]) { ok = false; break; }
-        if (!ok) { i += m - 1; continue; }
-        cnt++;
-        const s = Math.max(0, i - 16), e = Math.min(n, i + m + 64);
-        let tx = "";
-        for (let p = s; p < e; p++) tx += (u8[p] >= 32 && u8[p] <= 126) ? String.fromCharCode(u8[p]) : ".";
-        console.log("KEYHIT " + tag + " key=" + key + " @" + i + " txt=" + tx);
-        i += m - 1;
-      }
+  function getHeaderCaseInsensitive(headers, target) {
+    if (!headers || typeof headers !== "object") return "";
+    const low = target.toLowerCase();
+    for (const k of Object.keys(headers)) {
+      if (k.toLowerCase() === low) return String(headers[k] || "");
     }
+    return "";
   }
-
+  function doneBinary(r) {
+    if (!r) { $done({}); return; }
+    const isQX = typeof $task !== "undefined";
+    $done(isQX ? { bodyBytes: toBuf(r) } : { body: r });
+  }
   function main() {
-    const url = $request.url || "", host = (url.split("/")[2] || "").split(":")[0];
-    if (DEBUG) console.log("txvideo enter host=" + host + " phase=" + (typeof $response !== "undefined" && $response !== null ? "resp" : "req"));
+    const url = ($request && $request.url) || "", host = (url.split("/")[2] || "").split(":")[0];
+    const cleanPath = url.replace(/^https?:\/\/[^\/]+/, "").split("?")[0] || "/";
+    const isPbHost = host === "pbaccess.video.qq.com" || host === "tpbaccess.video.qq.com";
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = host === "i.video.qq.com" ? toU8($request.body) : null;
+        const rawBody = $request ? ($request.bodyBytes !== undefined ? $request.bodyBytes : $request.body) : null;
+        const b = (host === "i.video.qq.com" || isPbHost) ? toU8(rawBody) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
-        $done(r ? { body: r } : {});
+        doneBinary(r);
         return;
       }
-      const b = toU8($response.body);
+      if (host === "rdelivery.qq.com") {
+        // 本仓自定义：v1/sdkconfig/get 与 v3/config/pull 都做 tab_gray 置 false（sdkConfig 开关开时 lpx 层已直接拦截）
+        let s = "";
+        if (typeof $response.body === "string") s = $response.body;
+        else {
+          const ub = toU8($response.bodyBytes !== undefined ? $response.bodyBytes : $response.body);
+          if (ub) s = text(ub, 0, ub.length) || "";
+        }
+        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        $done(o ? { body: o } : {});
+        return;
+      }
+      if (host === "tab.video.qq.com" || host === "appcfg.v.qq.com" || host === "cache.wuji.qq.com") {
+        // 配置捕获（本仓自定义 HOSTVIEW）：QUIC 回落后走 TCP 解密，只记录内容、不改数据，定位底栏/Tab 广告字段
+        try {
+          let cb = toU8($response.bodyBytes !== undefined ? $response.bodyBytes : $response.body), cz = false;
+          if (cb && cb.length > 2 && cb[0] === 0x1f && cb[1] === 0x8b) { try { cb = gunzip(cb); cz = true; } catch (x) {} }
+          const ct = cb ? (text(cb, 0, cb.length) || "") : "";
+          const cc = ct.replace(/[^\x20-\x7e\u4e00-\u9fa5]/g, " ").replace(/\s+/g, " ").trim();
+          if (cc.length > 8) console.log("HOSTVIEW " + host + " gz=" + (cz ? 1 : 0) + " len=" + (cb ? cb.length : 0) + " txt=" + cc.substring(0, 600));
+        } catch (x) {}
+        $done({}); return;
+      }
+      const rawResp = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
+      const b = toU8(rawResp);
       let r = null;
-      if (host === "i.video.qq.com") {
-        const rf = reqFunc(toU8($request.body));
-        if (DEBUG) console.log("txvideo resp func=" + rf + " splash=" + (rf && SPLASH_FUNCS.indexOf(rf) >= 0));
-        if (rf && EMPTY_AD_FUNCS.indexOf(rf) >= 0) {
-          const emptyR = emptyTrpcResponse(b, toU8($request.body));
-          console.log("ACTION emptyad:" + rf + " len=" + b.length + " CHANGED=" + (emptyR ? "1" : "0") + " out=" + (emptyR ? emptyR.length : 0));
-          $done(emptyR ? { body: emptyR } : {});
-          return;
-        }
-        if (rf && SPLASH_FUNCS.indexOf(rf) >= 0) {
-          // 诊断：把真实开屏响应的 protobuf body 打出来，便于构造
-          // "has_ad_splash=false + 空广告列表 + 未来版本号" 的精准配置。
-          if (DEBUG && b && b.length) {
-            let d = b, gz = false;
-            if (d[0] === 0x1f && d[1] === 0x8b) { try { d = gunzip(d); gz = true; } catch (x) {} }
-            const df = trpcFrame(d);
-            if (df) {
-              const hx = [];
-              for (let i = df.he; i < Math.min(d.length, df.he + 512); i++) hx.push(("0" + d[i].toString(16)).slice(-2));
-              console.log("txvideo splash raw gz=" + gz + " hdr=" + df.he + " bodyhex=" + hx.join(""));
-            } else console.log("txvideo splash raw NOT_TRPC len=" + b.length);
-          }
-          const emptyR = emptyTrpcResponse(b, toU8($request.body));
-          console.log("ACTION splash:" + rf + " len=" + b.length + " CHANGED=" + (emptyR ? "1" : "0") + " out=" + (emptyR ? emptyR.length : 0));
-          if (DEBUG) console.log("txvideo splash EMPTY " + (emptyR ? emptyR.length : "null"));
-          $done(emptyR ? { body: emptyR } : {});
-          return;
-        }
-      }
       if (b && b.length) {
-        let tag = "none";
-        if (host === "i.video.qq.com") {
-          tag = "trpc:" + (reqFunc(toU8($request.body)) || "?");
-          r = onTrpcResponse(b);
-        }
-        else if (host === "iacc.qq.com" || host === "iacc.rec.qq.com") {
-          tag = "jce:" + (b.length > 10 ? ((b[8] << 16) | (b[9] << 8) | b[10]) : "?");
-          r = onJce(b);
-          // 诊断（无副作用）：dump JCE 响应里的可读文本，定位开屏/广告命令
-          let jt = ""; try { jt = new TextDecoder().decode(b); } catch (x) {}
-          if (jt) {
-            const clean = jt.replace(/[^\x20-\x7e\u4e00-\u9fa5]/g, " ").replace(/\s+/g, " ").trim();
-            if (clean.length > 4) console.log("JCEVIEW " + tag + " len=" + b.length + " txt=" + clean.substring(0, 400));
-          }
-        }
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) {
-          tag = "abconfig"; r = onAbConfig(b);
-        }
-        else if (host === "rdelivery.qq.com" && /\/v[13]\/(?:sdkconfig\/get|config\/pull)/.test(url)) {
-          tag = "rdelivery"; r = onRdelivery(b);
-        }
-        else if (host === "tab.video.qq.com" || host === "appcfg.v.qq.com" || host === "cache.wuji.qq.com") {
-          // QUIC 回落（已内置进主插件）后，这些配置域名走 TCP 并解密，这里只记录内容、不改数据
-          tag = "cfg:" + host;
-          let cb = b, cz = false;
-          if (cb.length > 2 && cb[0] === 0x1f && cb[1] === 0x8b) { try { cb = gunzip(cb); cz = true; } catch (x) {} }
-          let ct = ""; try { ct = new TextDecoder().decode(cb); } catch (x) {}
-          if (ct) {
-            const cc = ct.replace(/[^\x20-\x7e\u4e00-\u9fa5]/g, " ").replace(/\s+/g, " ").trim();
-            if (cc.length > 8) console.log("HOSTVIEW " + host + " gz=" + (cz ? 1 : 0) + " len=" + b.length + "->" + cb.length + " txt=" + cc.substring(0, 600));
-          }
-        }
-        // 统一结果日志：CHANGED=1 表示脚本真的改写了响应，等于真正执行了去广告
-        if (tag !== "none") console.log("ACTION " + tag + " len=" + b.length + " CHANGED=" + (r ? "1" : "0") + " out=" + (r ? r.length : 0));
-        // 对大响应做关键词扫描（含已改动的，便于看改后还有哪些广告字段残留）
-        if (b.length > 2048 && /MVLPage|getMVLPage|getNaviPage|SecondPage|trpc:/.test(tag)) {
-          scanAdKeys(tag, b);
-          // 对改后响应再扫一遍：AFTER 仍命中 = 广告没清干净，需要补规则
-          if (r && r.length > 2048) scanAdKeys(tag + " AFTER", r);
-        }
-      }
-      if (host === "rdelivery.qq.com" && !r && b && b.length) {
-        // 诊断：打印 rdelivery 配置里的广告关键字段上下文
-        let txt = "";
-        try { txt = new TextDecoder().decode(b); } catch (x) {}
-        if (txt) {
-          const ks = ["splash", "Splash", "ad_enable", "show_ad", "tab_gray", "pause"];
-          for (const k of ks) {
-            const at = txt.indexOf(k);
-            if (at >= 0) console.log("txvideo rdelivery key[" + k + "]=" + txt.substring(Math.max(0, at - 30), Math.min(txt.length, at + 90)));
+        if (host === "i.video.qq.com") r = onTrpcResponse(b);
+        else if (isPbHost) r = onPbAccessResponse(b, cleanPath);
+        else if (host === "iacc.qq.com" || host === "iacc.rec.qq.com") r = onIacc(b); // iacc.rec 保留改写，不按上游整域拦截
+        else if (host === "config.ab.qq.com") {
+          const ua = getHeaderCaseInsensitive($request && $request.headers, "user-agent");
+          if (!ua || /live4iphone|qqlive/i.test(ua)) {
+            if (cleanPath.endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+            else if (cleanPath.endsWith("/tab/GetTabToggle")) r = onAbToggle(b);
           }
         }
       }
-      $done(r ? { body: r } : {});
+      doneBinary(r);
     } catch (e) {
       console.log("txvideo-ad-clean: " + e);
       $done({});

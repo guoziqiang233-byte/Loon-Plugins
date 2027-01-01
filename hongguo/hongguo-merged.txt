@@ -2,10 +2,10 @@
 #!desc = 红果短剧去广告，无需解密。
 #!author = merge by Guo / 来源 Tartarus2014 + Minis
 #!homepage = https://github.com/Tartarus2014/Loon-Script
-#!icon = https://raw.githubusercontent.com/Tartarus2014/For-own-use/refs/heads/master/Color/HongGuoDuanJu.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/1c/eb/38/1ceb38eb-6d76-f821-5c8d-180a25c367e1/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg
 #!tag = 去广告,红果短剧,短剧
 #!loon_version = 3.2.4(787)
-#!date = 2026-12-29
+#!date = 2027-01-01
 
 # ============================================================
 # 版本说明（2026-12-16 兼容修订）
@@ -57,7 +57,7 @@ DOMAIN,zlink.ugsdk.cn,REJECT
 
 # ── 字节广告 API 子域（精确，不碰主域）──
 # 已删除 hgdj 的 zijieapi.com 整域 REJECT（误伤主 API，会导致红果异常）
-# ads0~9-normal 关键词覆盖 ads*-normal 与 ads*-normal-lf 变体，且比 -normal 更窄不误伤非广告子域
+# ads0~19-normal 关键词覆盖 ads*-normal 与 ads*-normal-lf 变体，且比 -normal 更窄不误伤非广告子域
 DOMAIN-KEYWORD,ads0-normal,REJECT
 DOMAIN-KEYWORD,ads1-normal,REJECT
 DOMAIN-KEYWORD,ads2-normal,REJECT
@@ -68,6 +68,16 @@ DOMAIN-KEYWORD,ads6-normal,REJECT
 DOMAIN-KEYWORD,ads7-normal,REJECT
 DOMAIN-KEYWORD,ads8-normal,REJECT
 DOMAIN-KEYWORD,ads9-normal,REJECT
+DOMAIN-KEYWORD,ads10-normal,REJECT
+DOMAIN-KEYWORD,ads11-normal,REJECT
+DOMAIN-KEYWORD,ads12-normal,REJECT
+DOMAIN-KEYWORD,ads13-normal,REJECT
+DOMAIN-KEYWORD,ads14-normal,REJECT
+DOMAIN-KEYWORD,ads15-normal,REJECT
+DOMAIN-KEYWORD,ads16-normal,REJECT
+DOMAIN-KEYWORD,ads17-normal,REJECT
+DOMAIN-KEYWORD,ads18-normal,REJECT
+DOMAIN-KEYWORD,ads19-normal,REJECT
 
 # ── 广告调度 TNC（来自 hgdj；决定广告位选片，不拦等于白拦素材）──
 DOMAIN-KEYWORD,tnc.snssdk,REJECT
@@ -79,6 +89,22 @@ DOMAIN,i.snssdk.com,REJECT
 DOMAIN,i-lq.snssdk.com,REJECT
 DOMAIN,is.snssdk.com,REJECT
 DOMAIN,is-lq.snssdk.com,REJECT
+DOMAIN,applog.snssdk.com,REJECT
+DOMAIN,log.snssdk.com,REJECT
+DOMAIN,log-hl.snssdk.com,REJECT
+DOMAIN,log-lf.snssdk.com,REJECT
+DOMAIN,log-lq.snssdk.com,REJECT
+DOMAIN,logtrace.snssdk.com,REJECT
+DOMAIN,mcs.snssdk.com,REJECT
+DOMAIN,mon.snssdk.com,REJECT
+DOMAIN,mon-hl.snssdk.com,REJECT
+DOMAIN,xlog.snssdk.com,REJECT
+DOMAIN,extlog.snssdk.com,REJECT
+DOMAIN,analytics.snssdk.com,REJECT
+DOMAIN,i-hl.snssdk.com,REJECT
+DOMAIN,is-hl.snssdk.com,REJECT
+DOMAIN,i-lf.snssdk.com,REJECT
+DOMAIN,is-lf.snssdk.com,REJECT
 DOMAIN-KEYWORD,applog.fqnovel.com,REJECT
 DOMAIN-KEYWORD,-misc.fqnovel.com,REJECT
 

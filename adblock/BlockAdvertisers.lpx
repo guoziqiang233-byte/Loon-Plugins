@@ -8,7 +8,7 @@
 #!loon_version=3.5.1(998)
 #!homepage=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/adblock/BlockAdvertisers.lpx
 #!icon=https://hub.kelee.one/icons/website/TencentAd.png
-#!date=2026-12-26
+#!date=2027-01-01
 
 # ============================================================
 # 自托管精简版（2026-12-26）
@@ -1024,6 +1024,17 @@ DOMAIN-SUFFIX, zhangyuyidong.cn, REJECT
 DOMAIN-KEYWORD, -ad.sm.cn, REJECT
 DOMAIN-KEYWORD, -ad.video.yximgs.com, REJECT
 DOMAIN-KEYWORD, -ad.wtzw.com, REJECT
+
+# 秋风 AWAvenue Only.Ads 2026-12-30 增量吸收（exact DOMAIN）
+DOMAIN, ad.nbxskeji.com, REJECT
+DOMAIN, analytics.us.tiktok.com, REJECT
+DOMAIN, bdlog.tanx.com, REJECT
+DOMAIN, cheka.biz.weibo.com, REJECT
+DOMAIN, report.shunchangzhixing.com, REJECT
+DOMAIN, sdkaction.biz.weibo.com, REJECT
+DOMAIN, sdkclick.biz.weibo.com, REJECT
+DOMAIN, sdkclick.uve.weibo.com, REJECT
+DOMAIN, wbapp.mobile.sina.cn, REJECT
 
 [Rewrite]
 # 拼多多广告平台

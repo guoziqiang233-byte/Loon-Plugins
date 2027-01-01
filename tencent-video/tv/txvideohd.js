@@ -1,4 +1,10 @@
-/* Txvideoad.ipad.v1.21.js（v1.21：删除顶部频道栏里被强推的新剧 / 活动专题标签；原位兼容 Loon 插件对象参数与二进制 Uint8Array 响应，Surge 下行为完全不变） */
+/* 自托管合并版（2027-01-01）：上游 Hey Txvideoad.ipad.v1.25 为底。
+ * 分工不变：lpx 里只有 bypass.video.qq.com 路由到本脚本，其余接口走 txvideoad.js（手机合并版），同接口只挂一个脚本。
+ * 参数：drop_more（默认开，隐藏个人中心「更多功能」）。 */
+/* Txvideoad.ipad.v1.25.js（v1.25：接管 config.ab.qq.com/tab/GetTabToggle 与 GetTabRemoteConfig 关闭开屏 PB 裸 IP QUIC 旁路与 Mosaic 互动引擎，开启 iqad_splash_forbid_splash 并同步拦截 pbaccess.video.qq.com） */
+/* Txvideoad.ipad.v1.24.js（v1.24：修复 splashPreloadTimeout=0 阻断本地旧开屏缓存自动清空的问题，并新增拦截随心看激励广告挂件） */
+/* Txvideoad.ipad.v1.22.js（v1.22：新增拦截 iacc.qq.com 内嵌 0x09 0x30 tRPC 新版实时开屏与预下载排期，彻底关闭 splashAdClose 并清零冷启动等待）
+ * 原 v1.21（v1.21：删除顶部频道栏里被强推的新剧 / 活动专题标签；原位兼容 Loon 插件对象参数与二进制 Uint8Array 响应，Surge 下行为完全不变） */
 (() => {
 const _normU8 = u => (u && u.byteOffset === 0 && u.byteLength === u.buffer.byteLength) ? u : new Uint8Array(u);
 let _done = o => $done((o && o.body instanceof Uint8Array) ? { body: _normU8(o.body) } : o);
@@ -38,7 +44,7 @@ if (typeof $response === "undefined" || !$response) { _done({}); return; }
 const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
 if (!_raw0) { _done({}); return; }
 const _b0 = _raw0 instanceof Uint8Array ? _raw0 : (_raw0 instanceof ArrayBuffer ? new Uint8Array(_raw0) : (ArrayBuffer.isView(_raw0) ? new Uint8Array(_raw0.buffer, _raw0.byteOffset, _raw0.byteLength) : null));
-if (!_b0 || _b0.length < 100) { _done({}); return; }
+if (!_b0 || _b0.length < 16) { _done({}); return; }
 function _hasAscii(b, s, e, str) {
 const c0 = str.charCodeAt(0), m = str.length, lim = e - m;
 if (lim < s) return false;
@@ -51,10 +57,18 @@ return false;
 }
 const _url = (typeof $request !== "undefined" && $request && $request.url) || "";
 const _host = (_url.split("/")[2] || "").split(":")[0];
-if (_host === "i.video.qq.com") {
+const _cleanPath = _url.replace(/^https?:\/\/[^\/]+/, "").split("?")[0] || "/";
+const _isPbHost = _host === "pbaccess.video.qq.com" || _host === "tpbaccess.video.qq.com";
+if (_host === "i.video.qq.com" || (_isPbHost && _b0[0] === 0x09 && _b0[1] === 0x30)) {
 if (_b0[0] === 0x09 && _b0[1] === 0x30) {
 const _hsP = 16 + ((_b0[8] << 8) | _b0[9]);
-if (_b0.length > 300 && _hasAscii(_b0, _hsP, Math.min(_b0.length, _hsP + 6000), "ad_report_params") && _hasAscii(_b0, _hsP, _b0.length, "#aid:")) {
+if (_b0.length > 200 && (_hasAscii(_b0, _hsP, _b0.length, "follow-heart/center.html") || _hasAscii(_b0, _hsP, _b0.length, "pendant_animation_frequency_exposure"))) {
+let _rfh = null;
+try { _rfh = ownSplashEmpty(_b0, _hsP); } catch (err) { _rfh = null; }
+if (!_rfh) { _done({}); return; }
+_done(typeof $task !== "undefined" ? { bodyBytes: toBuf(_rfh) } : { body: _rfh }); return;
+}
+if (_b0.length > 300 && _hasAscii(_b0, _hsP, Math.min(_b0.length, _hsP + 6000), "ad_report_params") && (_hasAscii(_b0, _hsP, _b0.length, "#aid:") || _hasAscii(_b0, _hsP, _b0.length, "0-1440"))) {
 let _rp = null;
 try { _rp = onSplashPreload(_b0); } catch (err) { _rp = null; }
 if (!_rp) { try { _rp = ownSplashEmpty(_b0, _hsP); } catch (err) { _rp = null; } ownSplashMark(false); }
@@ -95,19 +109,15 @@ _done({}); return;
 }
 } else if (_host === "iacc.qq.com") {
 if (_b0[0] !== 0x13 || _b0[_b0.length - 1] !== 0x03) { _done({}); return; }
-const _cmd = (_b0[8] << 16) | (_b0[9] << 8) | _b0[10];
-if (_cmd !== 129196 && _cmd !== 129513 && _cmd !== 129279) {
-_done({}); return;
-}
-} else if (_host === "bypass.video.qq.com") {
-if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { _done({}); return; }
+} else if (_host === "bypass.video.qq.com" || _isPbHost) {
+if (!_isPbHost && _b0[0] !== 0x1f && _b0[0] !== 0x0a) { _done({}); return; }
 } else if (_host === "config.ab.qq.com") {
-if (!/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) { _done({}); return; }
+if (!/\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?|$)/.test(_url)) { _done({}); return; }
 const _h = ($request && $request.headers) || {};
 let _ua = "";
 for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
-if (!/live4iphone|qqlive/i.test(_ua)) { _done({}); return; }
-_holdUntil("ab_hold", 0, "txhd_ab_used", 800);
+if (_ua && !/live4iphone|qqlive/i.test(_ua)) { _done({}); return; }
+if (/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) _holdUntil("ab_hold", 0, "txhd_ab_used", 800);
 } else {
 _done({}); return;
 }
@@ -878,20 +888,41 @@ parts.push(pbLen(3, ownSplashOrder(b, tpl)));
 for (const x of l6) if (x.f !== 1 && x.f !== 2 && x.f !== 3) parts.push(b.subarray(x.s, x.e));
 return concat(parts);
 }
+function emptySplashL6(b, s, e) {
+const dayParts = [], seen = new Set();
+if (e > s) {
+  const l6 = pbFields(b, s, e);
+  for (const d of l6) {
+    if (d.f !== 1 || d.w !== 2) continue;
+    const df = pbFields(b, d.vs, d.ve), dt = df.find(z => z.f === 1 && z.w === 2);
+    if (dt && dt.ve > dt.vs) {
+      const ds = text(b, dt.vs, dt.ve);
+      if (ds && !seen.has(ds)) { seen.add(ds); dayParts.push(pbLen(1, b.subarray(dt.s, dt.e))); }
+    }
+  }
+}
+const baseMs = Date.now() + 8 * 3600 * 1000;
+for (let off = -1; off <= 5; off++) {
+  const iso = new Date(baseMs + off * 86400000).toISOString().slice(0, 10);
+  if (!seen.has(iso)) { seen.add(iso); dayParts.push(pbLen(1, pbLen(1, utf8(iso)))); }
+}
+return concat(dayParts);
+}
 function onSplashPreload(u8) {
-if (u8.length < 200 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+if (u8.length < 100 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
 const total = u32(u8, 4), he = 16 + ((u8[8] << 8) | u8[9]);
 if (total !== u8.length || he >= total) return null;
 const top = pbFields(u8, he, total);
-if (top.length !== 1 || top[0].f !== 2 || top[0].w !== 2) return null;
+if (!top.length || top[0].f !== 2 || top[0].w !== 2) return null;
 const l2 = pbFields(u8, top[0].vs, top[0].ve), f6 = l2.filter(x => x.f === 6 && x.w === 2);
-if (f6.length !== 1) return null;
-let n6 = null;
-if (ownSplashArg()) { try { n6 = ownSplashL6(u8, f6[0].vs, f6[0].ve); } catch (err) { n6 = null; } }
-const nl2 = concat(l2.filter(x => x.f !== 6 || n6).map(x => x.f === 6 ? pbLen(6, n6) : u8.subarray(x.s, x.e)));
-const out = concat([u8.subarray(0, he), pbLen(2, nl2)]);
+let own6 = null;
+if (f6.length === 1 && ownSplashArg()) { try { own6 = ownSplashL6(u8, f6[0].vs, f6[0].ve); } catch (err) { own6 = null; } }
+const n6 = own6 || emptySplashL6(u8, f6.length ? f6[0].vs : 0, f6.length ? f6[0].ve : 0);
+const kept = l2.filter(x => x.f !== 6 && (own6 || x.f !== 4)).map(x => u8.subarray(x.s, x.e));
+kept.push(pbLen(6, n6));
+const out = concat([u8.subarray(0, he), pbLen(2, concat(kept))]);
 put32(out, 4, out.length);
-ownSplashMark(!!n6);
+ownSplashMark(!!own6);
 return out;
 }
 function ownSplashEmpty(u8, he) {
@@ -907,15 +938,26 @@ let o; try { o = JSON.parse(js); } catch (err) { return null; }
 if (!o || typeof o !== "object" || !o.splashConfig) return null;
 const sp = o.splashConfig;
 const _own = ownSplashReady();
-sp.splashAdClose = false;
-sp.coldLaunchAdTotalTimeoutIntervalMS = _own ? 1900 : 1000;
+sp.splashAdClose = !_own;
+sp.coldLaunchAdTotalTimeoutIntervalMS = _own ? 1900 : 0;
 sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
 sp.splashRealtimePollTimeout = _own ? 300 : 0;
+sp.enableColdLaunchContinueSelectSpa = false;
+sp.enableHotLaunchContinueSelectSpa = false;
+sp.enableParallelSelectLocalCPM = false;
+sp.isRealTimeLocalOptimizing = false;
+sp.isRealtimeBestOrderEnable = false;
 sp.hotSplashRealtimePollTimeout = 0;
-sp.splashPreloadTimeout = 0;
+sp.splashPreloadTimeout = 15;
+sp.splashPreloadDelay = 0;
+sp.splashPreloadInterval = 15;
+sp.splashShakeFactorX = "999";
+sp.splashShakeFactorY = "999";
+sp.splashShakeFactorZ = "999";
 sp.splashCpmMaxRetrytimes = 0;
 sp.splashRealtimePollMaxRetryTimes = 0;
 sp.splashPreloadRetryTimes = 0;
+if (!_own) { sp.enableLocalSelectionOptimize = false; sp.isLocalOptimizing = false; sp.videoDownloadStrategy = 0; }
 sp.enableHotLaunchSplashAd = false;
 sp.isLandscapeHotStartSplashOpen = false;
 sp.enableNoCacheOnlineSelect = false;
@@ -926,59 +968,227 @@ sp.isQuicNetworkFrame = false;
 sp.splashQuicStrategy = 0;
 if (o.richMediaConfig && typeof o.richMediaConfig === "object") o.richMediaConfig.splashRichAdTimeoutInterval = 0;
 if (o.pendantAdConfig && typeof o.pendantAdConfig === "object") { o.pendantAdConfig.openStatus = false; o.pendantAdConfig.showTimesPerDay = 0; o.pendantAdConfig.openPage = []; }
-if (o.feedAdConfig && typeof o.feedAdConfig === "object") o.feedAdConfig.enableFilterCachedFeedsAd = true;
-if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") { o.insideVideoAdConfig.enableVideoCache = false; o.insideVideoAdConfig.maxVideoCacheCount = 0; o.insideVideoAdConfig.maxRewardAdCacheCount = 0; }
+if (o.feedAdConfig && typeof o.feedAdConfig === "object") { o.feedAdConfig.enableFilterCachedFeedsAd = true; o.feedAdConfig.enableImmersiveAdFloatButton = false; }
+if (o.focusAdConfig && typeof o.focusAdConfig === "object") { o.focusAdConfig.focusShakeFactorX = 999; o.focusAdConfig.focusShakeFactorY = 999; o.focusAdConfig.focusShakeFactorZ = 999; }
+if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") { o.insideVideoAdConfig.enableVideoCache = false; o.insideVideoAdConfig.maxVideoCacheCount = 0; o.insideVideoAdConfig.maxRewardAdCacheCount = 0; o.insideVideoAdConfig.insideShakeFactorX = "999"; o.insideVideoAdConfig.insideShakeFactorY = "999"; o.insideVideoAdConfig.insideShakeFactorZ = "999"; }
 if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPagePreload = false;
+if (o.templateConfig && typeof o.templateConfig === "object") o.templateConfig.enableSplashTemplate = false;
 const edits = new Map(); edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
 return jRebuild(b, s, e, fs, edits);
 }
+function patchNoQuicHd(js) {
+let o; try { o = JSON.parse(js); } catch (x) { return null; }
+const q = o && o.quic;
+if (!q || typeof q !== "object" || (q.enabled === false && q.allPbReqEnabled === false && q.allJceReqEnabled === false)) return null;
+q.enabled = false; q.allPbReqEnabled = false; q.allJceReqEnabled = false;
+return JSON.stringify(o);
+}
+function patchNoPreResolveHd(js) {
+let o; try { o = JSON.parse(js); } catch (x) { return null; }
+if (!o || typeof o !== "object" || Array.isArray(o) || (o.enablePreResolve === false && o.enableNac === false && o.enableHdns === false)) return null;
+o.enablePreResolve = false; o.enableNac = false; o.enableHdns = false;
+return JSON.stringify(o);
+}
+const AB_PATCH_HD = { ios_nx_netframework_compatible: patchNoQuicHd, ios_nx_netframework_compatible_bbtf: patchNoQuicHd, network_resolve_config: patchNoPreResolveHd };
+const AB_RAW_OVERRIDES_HD = {
+  iqad_splash_cold_launch_total_timeout_interval_ms: "0",
+  iqad_splash_hot_launch_total_timeout_interval_ms: "0",
+  iqad_splash_real_time_pull_cold_hold_time: "0",
+  iqad_splash_real_time_pull_hot_hold_time: "0",
+  iqad_splash_local_logic_cold_reserve_time: "0",
+  iqad_splash_local_logic_hot_reserve_time: "0",
+  iqad_splash_enable_mosaic_engine: "0",
+  iqad_splash_dynamic_native_render_template_id_list: '{"cold":[],"hot":[]}',
+  iqad_splash_out_launch_from_match_rules: "[]",
+  iqad_splash_pip_hot_splash_config: '{"forbid_pip_hot_splash":1,"min_background_time":99999999}',
+  iqad_splash_best_order_download: "0",
+  iqad_splash_longterm_order_max_size_normal: "0",
+  iqad_splash_longterm_order_max_size_lower: "0",
+  iqad_common_try_to_use_quic: "0",
+  iqad_splash_enable_save_quic_cert: "0",
+  iqad_splash_quic_default_ip: "",
+  iqad_splash_quic_connect_timeout: "0",
+  iqad_splash_quic_total_timeout: "0",
+  iqad_splash_quic_idle_timeout: "0",
+  iqad_common_can_use_quic_with_302_redirect_domains: "[]",
+  iqad_common_can_use_quic_without_302_redirect_domains: "[]",
+  qad_feed_focus_shake_factor_config: '{"shakeFactorX":999,"shakeFactorY":999,"shakeFactorZ":999}',
+  iqad_feed_immersive_pendant_show_times_per_day: "0",
+  iqad_feed_immersive_pendant_open_page: "[]"
+};
+const AB_TOGGLE_OVERRIDES_HD = {
+  iqad_splash_forbid_splash: 2,
+  iqad_common_enable_clean_ad_cache: 2,
+  iqad_splash_use_pb_request: 1,
+  iqad_splash_pb_request_force_quic: 1,
+  iqad_splash_pb_quic_use_cached_ip: 1,
+  iqad_splash_use_pb_quic_default_ip: 1,
+  iqad_splash_enable_quic_preconnect: 1,
+  iqad_common_delay_cgi_quic_register_after_splash: 1,
+  iqad_splash_enable_use_mosaic_custom_player: 1,
+  iqad_splash_enable_preload_splash_container_view: 1,
+  iqad_splash_enable_pre_set_splash_window_level: 1,
+  iqad_splash_hot_splash_show_when_enter_foreground: 1,
+  iqad_reward_enable_show_pendant_in_immersive_list: 1,
+  iqad_feed_detail_page_enable_kmm_ad: 1,
+  iqad_feed_detail_page_enable_kmm_pad_ad: 1
+};
 function onAbConfig(raw) {
 let u8 = raw, gz = false;
 if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
 const top = parse(u8, 0, u8.length);
 if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100) || !top.some(x => x.f === 3 && x.w === 2)) return null;
 const KEY = "simple_mode_config", kb = utf8(KEY);
-let out = null, found = false;
+const ed = new Map();
+let found = false;
 for (const x of top) {
-if (x.f !== 3 || x.w !== 2 || find(u8, kb, x.vs, x.e) < 0) continue;
+if (x.f !== 3 || x.w !== 2) continue;
 const ef = parse(u8, x.vs, x.e), k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
-if (!k || !v || ascii(u8, k.vs, k.e) !== KEY) continue;
-found = true;
-const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
-if (!j) return null;
-let o; try { o = JSON.parse(text(u8, j.vs, j.e)); } catch (err) { return null; }
-if (!o || typeof o !== "object") return null;
-const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
-if (o.enable === 1 && lc.enable === 1 && lc.delay_create_tab_enable === 1) return null;
-o.enable = 1; lc.enable = 1; lc.delay_create_tab_enable = 1;
-if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
-o.launch_config = lc;
-const vm = new Map(); vm.set(j, lenField(1, utf8(JSON.stringify(o))));
-const em = new Map(); em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
-const ed = new Map(); ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
-out = rebuild(u8, 0, u8.length, top, ed);
-break;
+const key = k && v ? ascii(u8, k.vs, k.e) : null;
+if (!key) continue;
+if (key === KEY) {
+  found = true;
+  const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+  if (!j) continue;
+  let o; try { o = JSON.parse(text(u8, j.vs, j.e)); } catch (err) { o = null; }
+  if (!o || typeof o !== "object") continue;
+  const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+  if (o.enable === 1 && lc.enable === 1 && lc.delay_create_tab_enable === 1) continue;
+  o.enable = 1; lc.enable = 1; lc.delay_create_tab_enable = 1;
+  if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
+  o.launch_config = lc;
+  const vm = new Map(); vm.set(j, lenField(1, utf8(JSON.stringify(o))));
+  const em = new Map(); em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+  ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+} else if (Object.prototype.hasOwnProperty.call(AB_PATCH_HD, key)) {
+  const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+  if (!j) continue;
+  const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH_HD[key](js) : null;
+  if (!nj) continue;
+  const vm = new Map(); vm.set(j, lenField(1, utf8(nj)));
+  const em = new Map(); em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+  ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+} else if (Object.prototype.hasOwnProperty.call(AB_RAW_OVERRIDES_HD, key)) {
+  const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+  const wantStr = AB_RAW_OVERRIDES_HD[key], curStr = j ? text(u8, j.vs, j.e) : null;
+  if (curStr === wantStr) continue;
+  const wb = utf8(wantStr);
+  let nv;
+  if (j && vf) { const vm = new Map(); vm.set(j, lenField(1, wb)); nv = rebuild(u8, v.vs, v.e, vf, vm); }
+  else { nv = concat([lenField(1, wb), u8.subarray(v.vs, v.e)]); }
+  const em = new Map(); em.set(v, lenField(2, nv));
+  ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
 }
+}
+let out = rebuild(u8, 0, u8.length, top, ed);
 if (!found) {
 const js = JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 0, tab_bar_cut_enable: 0, tab_bar_cut_whitelist: "" } });
-out = concat([u8, lenField(3, concat([lenField(1, kb), lenField(2, concat([lenField(1, utf8(js)), ev(16), ev(11276), lenField(4, kb)]))]))]);
+out = concat([out || u8, lenField(3, concat([lenField(1, kb), lenField(2, concat([lenField(1, utf8(js)), ev(16), ev(11276), lenField(4, kb)]))]))]);
 }
 if (!out) return null;
 return gz ? gzip(out) : out;
 }
+function onAbToggle(raw) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+if (!_hasAscii(u8, 0, u8.length, "iqad_")) return null;
+const top = parse(u8, 0, u8.length);
+if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100)) return null;
+const ed = new Map();
+let sawForbid = false;
+for (const x of top) {
+  if (x.f !== 3 || x.w !== 2) continue;
+  const ef = parse(u8, x.vs, x.e), k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+  const key = k && v ? ascii(u8, k.vs, k.e) : null;
+  if (!key || !Object.prototype.hasOwnProperty.call(AB_TOGGLE_OVERRIDES_HD, key)) continue;
+  if (key === "iqad_splash_forbid_splash") sawForbid = true;
+  const want = AB_TOGGLE_OVERRIDES_HD[key];
+  const vf = parse(u8, v.vs, v.e), f2 = vf && vf.find(z => z.f === 2 && z.w === 0), f3 = vf && vf.find(z => z.f === 3 && z.w === 2);
+  if (f2 && f2.v === want && !f3) continue;
+  const kb2 = u8.subarray(k.vs, k.e);
+  ed.set(x, lenField(3, concat([lenField(1, kb2), lenField(2, concat([lenField(1, kb2), ev(16), ev(want), ev(32), ev(48)]))])));
+}
+let out = rebuild(u8, 0, u8.length, top, ed);
+if (!sawForbid) {
+  const fb = utf8("iqad_splash_forbid_splash");
+  out = concat([out || u8, lenField(3, concat([lenField(1, fb), lenField(2, concat([lenField(1, fb), ev(16), ev(2), ev(32), ev(48)]))]))]);
+}
+if (!out) return null;
+return gz ? gzip(out) : out;
+}
+function onPbAccessRaw(raw, path) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+if (u8.length >= 16 && u8[0] === 0x09 && u8[1] === 0x30) {
+  const sp = cleanIaccSplashTrpc(u8);
+  if (sp) return gz ? gzip(sp) : sp;
+  return onTrpcResponse(raw);
+}
+const isPreload = /\/GetSplashPreload$/i.test(path) || (u8.length > 200 && _hasAscii(u8, 0, Math.min(u8.length, 6000), "ad_report_params") && (_hasAscii(u8, 0, u8.length, "0-1440") || _hasAscii(u8, 0, u8.length, "#aid:")));
+const isRealtime = !isPreload && (/\/GetSplashRealtimePoll$/i.test(path) || (_hasAscii(u8, 0, Math.min(u8.length, 1200), "lv_material_group=") && (_hasAscii(u8, 0, u8.length, "AdOpenAppAction") || _hasAscii(u8, 0, u8.length, "pgdt.gtimg.cn") || _hasAscii(u8, 0, u8.length, "adsmind."))));
+if (isPreload || isRealtime) {
+  const top = pbFields(u8, 0, u8.length);
+  const hasTopF2 = top.length <= 4 && top.some(x => x.f === 2 && x.w === 2) && !top.some(x => x.f === 6 && x.w === 2);
+  const wrapped = hasTopF2 ? u8 : pbLen(2, u8);
+  const hdr = new Uint8Array(16); hdr[0] = 0x09; hdr[1] = 0x30;
+  const fakeName = pbLen(7, utf8(isPreload ? "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload" : "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll"));
+  const frame = concat([hdr, fakeName, wrapped]);
+  put32(frame, 4, frame.length); frame[8] = (fakeName.length >> 8) & 255; frame[9] = fakeName.length & 255;
+  const cleaned = cleanIaccSplashTrpc(frame);
+  if (!cleaned) return isRealtime ? (gz ? gzip(new Uint8Array(0)) : new Uint8Array(0)) : null;
+  const che = 16 + ((cleaned[8] << 8) | cleaned[9]), cbody = cleaned.subarray(che);
+  if (hasTopF2) return gz ? gzip(cbody) : cbody;
+  const ctop = pbFields(cbody, 0, cbody.length), cf2 = ctop.find(x => x.f === 2 && x.w === 2);
+  const res = cf2 ? cbody.subarray(cf2.vs, cf2.ve) : new Uint8Array(0);
+  return gz ? gzip(res) : res;
+}
+if (/\/(?:GetRewardPendant|GetFollowHeartRewardAdInfo|GetRewardEntranceInfo|GetFloatActivity|BatchQueryBizAdInfos|BatchPullDynamicVideoAdInfos|BatchPullBizAdInfosForWeb)$/i.test(path)) {
+  const empty = new Uint8Array(0);
+  return gz ? gzip(empty) : empty;
+}
+return onRawPbResponse(raw);
+}
+function cleanIaccSplashTrpc(u8) {
+if (!u8 || u8.length < 60 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+const total = u32(u8, 4), he = 16 + ((u8[8] << 8) | u8[9]);
+if (total !== u8.length || he >= total) return null;
+if (_hasAscii(u8, 16, he, "GetSplashPreload") || (_hasAscii(u8, he, Math.min(total, he + 6000), "ad_report_params") && (_hasAscii(u8, he, total, "0-1440") || _hasAscii(u8, he, total, "#aid:")))) {
+  const r = onSplashPreload(u8);
+  return r || ownSplashEmpty(u8, he);
+}
+if (_hasAscii(u8, 16, he, "GetSplashRealtimePoll") || (_hasAscii(u8, he, Math.min(total, he + 1200), "lv_material_group=") && (_hasAscii(u8, he, total, "AdOpenAppAction") || _hasAscii(u8, he, total, "pgdt.gtimg.cn") || _hasAscii(u8, he, total, "adsmind.")))) {
+  const top = pbFields(u8, he, total);
+  if (!top || !top.length || top[0].f !== 2 || top[0].w !== 2) return ownSplashEmpty(u8, he);
+  const l2 = pbFields(u8, top[0].vs, top[0].ve);
+  if (!l2 || !l2.some(x => (x.f === 5 || x.f === 6 || x.f === 7) && x.ve > x.vs)) return null;
+  const nl2 = concat(l2.filter(x => x.f !== 5 && x.f !== 6 && x.f !== 7).map(x => u8.subarray(x.s, x.e)));
+  const out = concat([u8.subarray(0, he), pbLen(2, nl2)]);
+  put32(out, 4, out.length);
+  return out;
+}
+return null;
+}
 function onJce(b) {
 const n = b.length;
 if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
+const gz = find(b, [0x1f, 0x8b, 0x08], 60, Math.min(n, 140));
+if (gz < 4) return null;
 const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
 const fix =
 cmd === 129196 ? fixPauseAd :
 cmd === 129513 ? fixAdSdkConfig :
 cmd === 129279 ? fixSplash : null;
-if (!fix) return null;
-const gz = find(b, [0x1f, 0x8b, 0x08], 60, Math.min(n, 140));
-if (gz < 4) return null;
 const inner = gunzip(b.subarray(gz, n - 1)), m = inner.length;
-if (u32(b, gz - 4) !== m || m < 18 || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
+if (u32(b, gz - 4) !== m || m < 18) return null;
+if (inner[0] === 0x09 && inner[1] === 0x30) {
+  const ni = cleanIaccSplashTrpc(inner);
+  if (!ni) return null;
+  const head = b.slice(0, gz); put32(head, gz - 4, ni.length);
+  const out = concat([head, gzip(ni), new Uint8Array([0x03])]);
+  put32(out, 1, out.length);
+  return out;
+}
+if (!fix || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
 const top = jFields(inner, 16, m - 1), body = top.find(x => x.tag === 1 && x.t === 13);
 if (!body) return null;
 jHead(inner, body.vs); const bl = jInt(inner, VP), bs = VP;
@@ -994,9 +1204,10 @@ return out;
 try {
 let r = null;
 if (_host === "i.video.qq.com") r = onTrpcResponse(_b0);
+else if (_isPbHost) r = onPbAccessRaw(_b0, _cleanPath);
 else if (_host === "iacc.qq.com") r = onJce(_b0);
 else if (_host === "bypass.video.qq.com") r = onRawPbResponse(_b0);
-else if (_host === "config.ab.qq.com") r = onAbConfig(_b0);
+else if (_host === "config.ab.qq.com") r = _cleanPath.endsWith("/tab/GetTabToggle") ? onAbToggle(_b0) : onAbConfig(_b0);
 if (!r) { _done({}); return; }
 _done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
 } catch (e) {

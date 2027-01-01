@@ -2,10 +2,10 @@
 #!desc = 腾讯视频 HD（iPad）去开屏、暂停、贴片和信息流广告。
 #!author = ZenMoFeiShi / Hey-sayiwanna（上游）· 合并版
 #!homepage = https://github.com/ZenmoFeiShi/Qx
-#!icon = https://raw.githubusercontent.com/dranklim/loon/main/assets/txvideo.png
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Tencent_Video.png
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(983)
-#!date = 2026-12-21
+#!date = 2027-01-01
 #!tag = 去广告,净化,腾讯视频
 #!type = normal
 
@@ -29,6 +29,9 @@
 #        TxvideoAD 脚本，bypass 走 iPad 脚本，避免两个响应脚本互相压制；
 #     4) 视频流域名（svv / vv / tv6 / playproxy 等）只走 DIRECT，不拦 QUIC，播放速度不受影响。
 #   脚本全部随本页托管，不依赖 GitHub / workbuddy。
+#   2027-01-01 合并上游手机 v1.35 / HD v1.25：GetTabToggle 接管、pbaccess/tpbaccess、开屏裸 IP /32、
+#         广点通/AMS/Tanx/ReachMax/秒针新增拦截、ossgw/shiply 素材路径、规则统一 REJECT-NO-DROP；
+#         保留自定义：iacc.rec 改写、binaryClean/sdkConfig 开关、rdelivery 拦截、dldir1 素材、配置捕获、fairplay 豁免、bypass 独立脚本分工。
 # 要求：Loon 3.5.1(983)+，开启 MitM 并信任证书。
 # ============================================================================
 
@@ -36,58 +39,78 @@
 [Argument]
 binaryClean = switch,true,tag=协议净化,desc=开屏/暂停/贴片/信息流 tRPC+JCE 二进制改写（依赖脚本）
 sdkConfig = switch,true,tag=广告SDK配置拦截,desc=直接拦截 rdelivery 广告配置下发（sdkconfig/get + config/pull），阻断后客户端拿不到广告编排
+tabbar = select,"自动","好片","首页+会员+我的","全部",tag=底栏样式,desc=自动（默认）：9.04.66 及以前精简为三格，之后的版本把「好物」换成「好片」
+drop_more = switch,true,tag=隐藏个人中心「更多功能」,desc=开启后隐藏腾讯视频 HD 个人中心底部「更多功能」推广区域；关闭则保留
 
 [Rule]
 # ── QUIC 强制回落：这些接口一旦走 HTTP/3 就完全绕过 MitM 与脚本 ──
-AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,iacc.rec.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,bypass.video.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com))),(PROTOCOL,QUIC)),REJECT
-AND,((PROTOCOL,QUIC),(OR,((DOMAIN,tab.video.qq.com),(DOMAIN,appcfg.v.qq.com),(DOMAIN,cache.wuji.qq.com)))),REJECT
+AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,iacc.rec.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,pbaccess.video.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,tpbaccess.video.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,bypass.video.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com))),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((PROTOCOL,QUIC),(OR,((DOMAIN,tab.video.qq.com),(DOMAIN,appcfg.v.qq.com),(DOMAIN,cache.wuji.qq.com)))),REJECT-NO-DROP
 
 # ── 腾讯私有 HTTPDNS（119.29.29.98）──
-IP-CIDR,119.29.29.98/32,REJECT,no-resolve
+IP-CIDR,119.29.29.98/32,REJECT-NO-DROP,no-resolve
+# 开屏单点裸 IP QUIC 旁路（上游 v1.35/v1.25 明示，/32 + no-resolve 不查 DNS、零全局影响）
+IP-CIDR,61.181.203.226/32,REJECT-NO-DROP,no-resolve
+IP-CIDR,113.108.28.233/32,REJECT-NO-DROP,no-resolve
 
 # ── 广告投放 / 素材 / 上报域名（纯广告，无正常业务）──
-DOMAIN-SUFFIX,gdt.qq.com,REJECT
-DOMAIN,pgdt.qq.com,REJECT
-DOMAIN,mi.gdt.qq.com,REJECT
-DOMAIN,pgdt.gtimg.cn,REJECT
-DOMAIN,adsmind.gdtimg.com,REJECT
-DOMAIN,info4.video.qq.com,REJECT
-DOMAIN,info6.video.qq.com,REJECT
-DOMAIN,ios.video.mpush.qq.com,REJECT
-DOMAIN,otheve.beacon.qq.com,REJECT
-DOMAIN,tpns.qq.com,REJECT
-DOMAIN,adss.video.qq.com,REJECT
-DOMAIN,sec.video.qq.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT-NO-DROP
+DOMAIN,pgdt.qq.com,REJECT-NO-DROP
+DOMAIN,mi.gdt.qq.com,REJECT-NO-DROP
+DOMAIN,pgdt.gtimg.cn,REJECT-NO-DROP
+DOMAIN,adsmind.gdtimg.com,REJECT-NO-DROP
+DOMAIN,info4.video.qq.com,REJECT-NO-DROP
+DOMAIN,info6.video.qq.com,REJECT-NO-DROP
+DOMAIN,ios.video.mpush.qq.com,REJECT-NO-DROP
+DOMAIN,otheve.beacon.qq.com,REJECT-NO-DROP
+DOMAIN,tpns.qq.com,REJECT-NO-DROP
+DOMAIN,adss.video.qq.com,REJECT-NO-DROP
+DOMAIN,sec.video.qq.com,REJECT-NO-DROP
 # 9.04.96 冷启动开屏期新增（GEOIP 直连漏网、非标准端口长连接）
-DOMAIN,v.terrific.qq.com,REJECT
-DOMAIN,oth.eve.mdt.qq.com,REJECT
-DOMAIN,api6.poll.video.qq.com,REJECT
-DOMAIN,tytx.m.cn.miaozhen.com,REJECT
+DOMAIN,v.terrific.qq.com,REJECT-NO-DROP
+DOMAIN,oth.eve.mdt.qq.com,REJECT-NO-DROP
+DOMAIN,api6.poll.video.qq.com,REJECT-NO-DROP
+# 上游 v1.35/v1.25 新增：广点通/AMS 互动开屏素材、Tanx/ReachMax/秒针整后缀（原 tytx.m.cn.miaozhen.com 单点并入 miaozhen.com 后缀）
+DOMAIN,dp3.qq.com,REJECT-NO-DROP
+DOMAIN,pgdt.ugdtimg.com,REJECT-NO-DROP
+DOMAIN,adsmind.ugdtimg.com,REJECT-NO-DROP
+DOMAIN,qzs.gdtimg.com,REJECT-NO-DROP
+DOMAIN,wa.gtimg.com,REJECT-NO-DROP
+DOMAIN,ugd.gtimg.com,REJECT-NO-DROP
+DOMAIN,review.gdtimg.com,REJECT-NO-DROP
+DOMAIN,amsweb-cdn-gz-1258344696.file.myqcloud.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,tanx.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,reachmax.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,miaozhen.com,REJECT-NO-DROP
 
 # ── l.qq.com 整段拦截（暂停/贴片广告兜底域名），显式豁免 fairplay.l.qq.com 会员 DRM ──
-AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com)))),REJECT
+AND,((DOMAIN-SUFFIX,l.qq.com),(NOT,((DOMAIN,fairplay.l.qq.com)))),REJECT-NO-DROP
 
 # ── 私有旁路调度 / 超时黑洞域名 ──
-DOMAIN,iacc.stgw.qq.com,REJECT
-DOMAIN,tacc.video.qq.com,REJECT
-DOMAIN,v6-accvideo.wns.qq.com,REJECT
-DOMAIN,accvideo.wns.qq.com,REJECT
-DOMAIN,disp-qryapi.3g.qq.com,REJECT
-DOMAIN,omgid.qq.com,REJECT
-DOMAIN,apd-pcdnvodstat.teg.tencent-cloud.net,REJECT
-DOMAIN,trace.inlong.qq.com,REJECT
+DOMAIN,iacc.stgw.qq.com,REJECT-NO-DROP
+DOMAIN,tacc.video.qq.com,REJECT-NO-DROP
+DOMAIN,v6-accvideo.wns.qq.com,REJECT-NO-DROP
+DOMAIN,accvideo.wns.qq.com,REJECT-NO-DROP
+DOMAIN,disp-qryapi.3g.qq.com,REJECT-NO-DROP
+DOMAIN,omgid.qq.com,REJECT-NO-DROP
+DOMAIN,apd-pcdnvodstat.teg.tencent-cloud.net,REJECT-NO-DROP
+DOMAIN,trace.inlong.qq.com,REJECT-NO-DROP
 
 # ── 核心接口、鉴权起播与流媒体 CDN 直连（不走代理，避免起播变慢）──
 DOMAIN,i.video.qq.com,DIRECT
 DOMAIN,iacc.qq.com,DIRECT
 DOMAIN,iacc.rec.qq.com,DIRECT
 DOMAIN,bypass.video.qq.com,DIRECT
+DOMAIN,pbaccess.video.qq.com,DIRECT
+DOMAIN,tpbaccess.video.qq.com,DIRECT
 DOMAIN,rdelivery.qq.com,DIRECT
 DOMAIN,config.ab.qq.com,DIRECT
 DOMAIN,svv.video.qq.com,DIRECT
@@ -124,19 +147,23 @@ request if ${sdkConfig} == true && ${url} ~= /^https?:\/\/rdelivery\.qq\.com\/(?
 # ---- 明文 HTTPDNS 直接断开；暂停/贴片广告 HTTP 兜底域名本地 0ms 返回空 JSON（严格豁免 fairplay.l.qq.com）----
 ^http:\/\/119\.29\.29\.98(?::[0-9]+)?\/ reject
 ^https?:\/\/(?!fairplay\.)[^\/]+\.l\.qq\.com\/ reject-dict
+# AMS 互动开屏素材（上游新增）：ossgw 只限 creatives-assets 路径、shiply 只限冷启动开屏/ams 路径，不整域拦
+^https?:\/\/ossgw\.alicdn\.com\/creatives-assets\/ reject
+^https?:\/\/video-(?:mobile-tech|public)-1258344701\.shiply-cdn\.qq\.com\/reshub\/qqvideo\/(?:app_cold_launch_home_splash_|ams_immediate_wns\/) reject
 
 # 二进制协议改写：全部启用 binary_body_mode，避免 UTF-8 解码崩溃
 [Script]
-request if ${binaryClean} == true && ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-请求净化", timeout=30
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-响应净化", timeout=30
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE广告", timeout=30
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.rec\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE回源", timeout=30
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/rdelivery\.qq\.com\/v[13]\/(?:sdkconfig\/get|config\/pull)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-广告SDK配置", timeout=30
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-AB配置", timeout=30
+request if ${binaryClean} == true && ${url} ~= /^https?:\/\/(?:i|t?pbaccess)\.video\.qq\.com\/(?:$|trpc\.[^?]*)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-请求净化", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-响应净化", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE广告", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/iacc\.rec\.qq\.com\/(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-JCE回源", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/(?:t?pbaccess)\.video\.qq\.com\/(?:$|trpc\.[^?]*)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-PB开屏", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/rdelivery\.qq\.com\/v[13]\/(?:sdkconfig\/get|config\/pull)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-广告SDK配置", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-AB配置", timeout=30
 # iPad 专属：bypass.video.qq.com 走 iPad 版脚本（TxvideoAD 没有覆盖这个域名）
-response if ${binaryClean} == true && ${url} ~= /^https?:\/\/bypass\.video\.qq\.com\/[^?]*(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideohd.js?v=20261212") with requires_body=true, binary_body_mode=true, tag="腾讯视频HD-bypass", timeout=30
+response if ${binaryClean} == true && ${url} ~= /^https?:\/\/bypass\.video\.qq\.com\/[^?]*(?:\?.*)?$/ then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideohd.js?v=20270101", {${drop_more}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频HD-bypass", timeout=30
 # QUIC 回落后的配置域名：脚本只记录内容、不改数据（HOSTVIEW），用来定位底栏/Tab 广告字段
-response if ${url} ~= /^https?:\/\/(?:tab\.video\.qq\.com|appcfg\.v\.qq\.com|cache\.wuji\.qq\.com)\// then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=3") with requires_body=true, binary_body_mode=true, tag="腾讯视频-配置捕获", timeout=30
+response if ${url} ~= /^https?:\/\/(?:tab\.video\.qq\.com|appcfg\.v\.qq\.com|cache\.wuji\.qq\.com)\// then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/tencent-video/tv/txvideoad.js?v=4", {${tabbar}}) with requires_body=true, binary_body_mode=true, tag="腾讯视频-配置捕获", timeout=30
 
 [Mitm]
-hostname = dldir1.qq.com, i.video.qq.com, iacc.qq.com, iacc.rec.qq.com, bypass.video.qq.com, config.ab.qq.com, rdelivery.qq.com, tab.video.qq.com, appcfg.v.qq.com, cache.wuji.qq.com, *.l.qq.com, -fairplay.l.qq.com
+hostname = dldir1.qq.com, i.video.qq.com, iacc.qq.com, iacc.rec.qq.com, pbaccess.video.qq.com, tpbaccess.video.qq.com, bypass.video.qq.com, config.ab.qq.com, rdelivery.qq.com, tab.video.qq.com, appcfg.v.qq.com, cache.wuji.qq.com, *.l.qq.com, -fairplay.l.qq.com, ossgw.alicdn.com, video-mobile-tech-1258344701.shiply-cdn.qq.com, video-public-1258344701.shiply-cdn.qq.com
