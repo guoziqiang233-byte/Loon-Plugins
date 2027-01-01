@@ -1,0 +1,136 @@
+#!name=爱奇艺去广告
+#!desc=移除开屏、焦点图、信息流与搜索广告，精简底栏与我的页面。
+#!openUrl=https://apps.apple.com/app/id1190755526
+#!author=Guo 合并 / 上游 可莉🅥、奶思(fmz200/wool_scripts)、zirawell(R-Store)
+#!homepage=https://github.com/guoziqiang233-byte/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/iQiYi_Video.png
+#!tag=去广告
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管合并版（2027-01-01 重做，暂存未发布）
+# 底：可莉 iQiYi_Video_remove_ads（6 Rule + 22 Rewrite，MitM *.iqiyi.com）。
+# 吸收 fmz200/wool_scripts iQIYI.lpx（奶思）与 zirawell/R-Store iqiyi 增量：
+#   +15 条广告/埋点域名 REJECT、+1 Script（common_switch 广告资源键，
+#   自托管 iqiyi/iqiyi.js）、底栏/顶栏 views/3.0 路径变体 2 条 Rewrite。
+# 防误伤剔除/未吸收：
+#   - 可莉空 jq "" 一条（无操作）删除；
+#   - fmz200/zirawell 的 cupid 整域 REJECT 不加：与可莉 cupid DIRECT +
+#     mixer 删 adSlots 冲突（DIRECT 在前时 REJECT 为死规则，顺序变化则
+#     播放广告接口被整域拒、可能重试），保留可莉更窄处理；
+#   - cm.passport（登录）、policy.video（播放策略）、static-s/static.g
+#     （静态资源）、msg/cloudpush（消息推送）、store/emoticon/gamecenter/
+#     yuedu/notice 等功能域不拒；fmz200 裸 IP-CIDR 名单不加（共享 IP 风险），
+#     可莉原 3 条 HTTPDNS IP 保留；
+#   - common_switch 不删 member/vr/activities（可能含功能项）。
+# MitM 由 *.iqiyi.com 收窄为实际命中的 7 个主机（与 Rewrite/Script
+#   模式主机一一对应），不再解密 passport/vip 等无关子域；
+#   i.vip.iqiyi.com 原排除项随收窄自然失效、不再需要。
+# ============================================================
+
+[Rule]
+# 拦截HTTPDNS（可莉原样）
+IP-CIDR, 103.44.59.54/32, REJECT, no-resolve
+IP-CIDR, 111.63.147.158/32, REJECT, no-resolve
+IP-CIDR, 116.211.198.237/32, REJECT, no-resolve
+
+# 放行地址（开屏/播放广告接口到达 Rewrite 删 adSlots）
+DOMAIN-SUFFIX, cupid.iqiyi.com, DIRECT
+
+# 拦截地址（可莉原样）
+DOMAIN, api.iqiyi.com, REJECT
+DOMAIN, access.if.iqiyi.com, REJECT
+
+# 吸收 fmz200/zirawell 广告与埋点域名（已剔除功能域，见头部说明）
+DOMAIN, cr-status.iqiyi.com, REJECT
+DOMAIN, f74f7f7765f8a2f6.ngaa.net.cn, REJECT
+DOMAIN, ef-dongfeng.tanx.com, REJECT
+DOMAIN, iqiyim.adtrack.enlightent.cn, REJECT
+DOMAIN, dig.bdurl.net, REJECT
+DOMAIN-SUFFIX, a.ckm.iqiyi.com, REJECT
+DOMAIN-SUFFIX, ad.m.iqiyi.com, REJECT
+DOMAIN-SUFFIX, afp.iqiyi.com, REJECT
+DOMAIN-SUFFIX, c.uaa.iqiyi.com, REJECT
+DOMAIN-SUFFIX, mbdlog.iqiyi.com, REJECT
+DOMAIN-SUFFIX, tracker.sns.iqiyi.com, REJECT
+DOMAIN-SUFFIX, ifacelog.iqiyi.com, REJECT
+DOMAIN-SUFFIX, nl.notice.iqiyi.com, REJECT
+DOMAIN-SUFFIX, nl.rcd.iqiyi.com, REJECT
+DOMAIN-SUFFIX, paopao.iqiyi.com, REJECT
+
+[Rewrite]
+# 首页 - 焦点图广告、卡片广告
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_home\/3\.0\/qy_home\?/i then response.json.delete("base.statistics")
+
+# 首页 - 焦点图广告、卡片广告 // 如果 "cards[*].alias_name" 的值是 "focus" 或 "ad_mobile_flow" 或 "ad_trueview"，则删除所在的对象
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_home\/3\.0\/qy_home\?/i then response.json.jq("del(.cards[] | select(.alias_name == \"focus\" or .alias_name == \"ad_mobile_flow\" or .alias_name == \"ad_trueview\"))")
+
+# 其他页面 - 焦点图广告、卡片广告 // 删除 "base.statistics.ad_str" 字段 // 如果 "cards[*].alias_name" 的值是 "entrence_focus" 或 "ad_trueview"，则删除所在的对象
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_category\/3\.0\/category_home\?/i then response.json.jq("del(.base.statistics | select(.ad_str)) | del(.cards[] | select(.alias_name == \"entrence_focus\" or .alias_name == \"ad_trueview\"))")
+
+# 瀑布流广告 // 删除 "base.statistics.ad_str" 字段 // 如果 "cards[*].blocks[*].block_class" 存在，则删除它所在的对象
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/waterfall(-plt)?\/3\.0\/feed\?/i then response.json.jq("del(.base.statistics | select(.ad_str)) | del(.. | select(.block_class?))")
+
+# 播放页 - 评论区活动标签入口
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_plt\/3\.0\/player_tabs_v2\?/i then response.json.delete("kv_pair.activity_tab")
+
+# 播放页 - 会员推广"play_vip_promotion" 详情标签v2"play_detail_tag" 聊天室入口"play_chat_entrance" 非会员视频关联位广告"play_ad_no_vip" 竖图-精彩短视频"play_vertical_short_video" 综艺定制card-1"play_rap_custom" 混剪"play_topical_tab 竖屏内容"play_vertical" 猜你喜欢"play_water_fall_like" 卡片广告"cards[*].blocks[*].block_class"
+# 如果 "cards[*].alias_name" 的值是 "play_vip_promotion" 或 "play_detail_tag" 或 "play_chat_entrance" 或 "play_ad_no_vip" 或 "play_vertical_short_video" 或 "play_rap_custom" 或 "play_topical_tab" 或 "play_vertical"，则删除所在的对象
+# 如果 "cards[*].blocks[*].block_class" 存在，则删除它所在的对象
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_plt\/3\.0\/player_tabs_v2\?/i then response.json.jq("del(.cards[] | select(.alias_name == \"play_vip_promotion\" or .alias_name == \"play_detail_tag\" or .alias_name == \"play_chat_entrance\" or .alias_name == \"play_ad_no_vip\" or .alias_name == \"play_vertical_short_video\" or .alias_name == \"play_rap_custom\" or .alias_name == \"play_topical_tab\" or .alias_name == \"play_vertical\" or .alias_name == \"play_water_fall_like\")) | del(.. | select(.block_class?))")
+
+# 播放页
+
+# 搜索页面广告
+response if ${url} ~= /^https:\/\/cards\.iqiyi\.com\/views_search\/3\.0\/hot_query_search\?/i then response.json.jq(".cards |= map(select(.alias_name as $name | $name != \"ad_trueview\" and $name != \"ad_mobile_flow\" and $name != \"search_mid_text_ad\")) | if .base.statistics.ad_str? then del(.base.statistics) else . end")
+
+# 左上角天气
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/control\/3\.0\/init_proxy\?/i then reject_dict(200)
+
+# 播放页开通会员提示
+request if ${url} ~= /^https?:\/\/act\.vip\.iqiyi\.com\/interact\/api\/v2\/show\?/i then reject_dict(200)
+
+# 播放页多余动效
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/ivos\/interact\/video\/data\?/i then reject_dict(200)
+
+# 播放页升级白金会员按钮
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/video\/3\.0\/v_interface_proxy\?/i then reject_dict(200)
+
+# 青少年弹窗
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views_pop\/3\.0\/pop_control\?/i then reject_dict(200)
+
+# 视频评论区广告 // 如果"cards[*].alias_name"路径存在就保留当前对象
+response if ${url} ~= /^https?:\/\/comment-card\.iqiyi\.com\/views_comment\/3\.0\/long_video_comments\?/i then response.json.jq(".cards |= map(select(has(\"alias_name\")))")
+
+# 精简底栏 - 底栏皮肤
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views_menus\/3\.0\/bottom_theme\?/i then response.json.delete("theme_list")
+# 精简底栏 - 按钮
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views_menus\/3\.0\/bottom_theme\?/i then response.json.jq(".cards |= map(.items |= map(select(.other.bottom_tab_type == \"rec\" or .other.bottom_tab_type == \"my\")))")
+
+# 顶部标签页
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views_menus\/3\.0\/home_top_menu\?/i then response.json.jq(".nav_group_data[].nav_list |= map(select(. == \"0\" or . == \"2\" or . == \"1007\" or . == \"1\" or . == \"6\" or . == \"3\"))")
+
+# 修改全局配置
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\?/i then response.json.delete("content.resource.cast_device_ad")
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\?/i then response.json.replace(["content.switchs.app_ad.app_ad_enable", "content.switchs.app_ad.app_ad_duration", "content.switchs.ios_tech.kPreadAdHintSwitch", "content.switchs.ios_tech.ad_download", "content.switchs.m_qiyi_ios_tech.KFocusAdVideoPlayTimesIn4G"], [0, 0, 0, 0, 0])
+
+# 开屏广告和播放广告
+response if ${url} ~= /^https?:\/\/(kjp|t7z)\.cupid\.iqiyi\.com\/mixer\?/i then response.json.delete("adSlots")
+
+# 搜索框填充词
+response if ${url} ~= /^https?:\/\/search\.video\.iqiyi\.com\/q\?/i then response.json.delete("data")
+
+# 我的页面菜单
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/aggregate\/3\.0\/getMyMenus\?/i then response.json.jq(".data |= map(select(.statistic.block != \"wd_liebiao_2\") | select(all(.menuList[]?.statistic2.block; . != \"wd_liebiao_3\")))")
+
+# 底栏/顶栏路径变体（fmz200 views/3.0，与上方 views_menus/3.0 同处理）
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views\/3\.0\/bottom_theme\?/i then response.json.jq(".cards |= map(.items |= map(select(.other.bottom_tab_type == \"rec\" or .other.bottom_tab_type == \"my\")))")
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views\/3\.0\/home_top_menu\?/i then response.json.jq(".nav_group_data[].nav_list |= map(select(. == \"0\" or . == \"2\" or . == \"1007\" or . == \"1\" or . == \"6\" or . == \"3\"))")
+
+[Script]
+# 通用配置广告资源键（补充层，与上方 common_switch Rewrite 幂等）
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\?/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/iqiyi/iqiyi.js?v=20270101a") with tag="爱奇艺去广告", timeout=10, requires_body=true
+
+[MitM]
+hostname = cards.iqiyi.com, comment-card.iqiyi.com, iface2.iqiyi.com, search.video.iqiyi.com, act.vip.iqiyi.com, kjp.cupid.iqiyi.com, t7z.cupid.iqiyi.com

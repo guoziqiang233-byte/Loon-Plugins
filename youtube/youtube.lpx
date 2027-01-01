@@ -1,0 +1,58 @@
+#!name=YouTube去广告
+#!desc=移除视频、信息流、搜索与Shorts广告，保留播放、画中画与后台播放。
+#!openUrl=https://apps.apple.com/app/id544007664
+#!author=Guo 合并 / 上游 Maasea、VirgilClyne、Choler、DivineEngine、app2smile、可莉🅥、奶思(fmz200/wool_scripts)、zirawell(R-Store)
+#!homepage=https://github.com/guoziqiang233-byte/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/YouTube.png
+#!tag=去广告
+#!system=iOS, iPadOS, macOS
+#!system_version=15
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管合并版（2027-01-01 重做，暂存未发布）
+# 底：可莉 YouTube_remove_ads（5 Argument + 3 Script，MitM 2），
+#   脚本为 Maasea YouTube Enhance（protobuf 解析）；fmz200/wool_scripts
+#   YouTube.lpx（奶思）同源同脚本、参数默认值不同（fmz200 默认隐藏
+#   上传/选段、字幕 off），此处保留可莉默认（均不隐藏、字幕 zh-Hans），
+#   不擅自改用户可见默认。
+# 吸收 zirawell/R-Store youtube 增量：QUIC/UDP 回退 2 条 + s.youtube.com
+#   统计域 REJECT 1 条。
+# 防误伤审计（播放链路）：
+#   - googlevideo.com 只拒 UDP/QUIC（迫使回退 TCP/HTTPS 播放），
+#     绝不整域/后缀 REJECT googlevideo，TCP 播放流量不受影响；
+#   - MitM *.googlevideo.com 仅为 initplayback+ack 请求脚本服务，
+#     脚本模式只命中 initplayback 且带 ack 参数的请求，
+#     videoplayback 等媒体分片请求不进脚本、不改写；
+#   - youtubei.googleapis.com 脚本只命中 browse/next/player/search/
+#     reel/guide/account/get_watch/log_event/config 等接口，
+#     登录与订阅接口不在模式内；
+#   - 需在 Loon 开启 MitM over HTTP/2 与 QUIC 回退保护（可莉原说明），
+#     Premium 订阅可用，不支持 tvOS。
+# 脚本自托管 youtube/youtube-response.js 与 youtube-request.js
+#   （源自可莉 hub 同名脚本，Maasea 原作，文件头保留出处），
+#   不引用上游 raw；上游更新经巡检合并。
+# ============================================================
+
+[Argument]
+blockUpload=switch, false, true, tag=隐藏上传按钮, desc=用于隐藏YouTube底栏的上传按钮
+blockShorts=switch, false, true, tag=隐藏Shorts按钮, desc=用于隐藏YouTube底栏的Shorts按钮
+blockImmersive=switch, false, true, tag=隐藏选段按钮, desc=用于隐藏YouTube Music底栏的选段按钮
+captionLang=select, "zh-Hans", "zh-Hant", "ja", "ko", "en", "off", tag=字幕翻译语言, desc=需要把YouTube字幕翻译翻译为何种语言
+debug=switch, false, true, tag=启用调试模式, desc=此插件的调试模式
+
+[Rule]
+# QUIC/UDP 回退（zirawell 增量）：只拒 UDP，TCP 播放不受影响
+AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
+# 统计域
+DOMAIN, s.youtube.com, REJECT
+
+[Script]
+response if ${url} ~= /^https:\/\/youtubei\.googleapis\.com\/(youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config))(\?(.*))?$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youtube/youtube-response.js?v=20270101a", {${blockUpload}, ${blockShorts}, ${blockImmersive}, ${captionLang}, ${debug}}) with tag="YouTube去广告", timeout=10, requires_body=true, binary_body_mode=true
+request if ${url} ~= /^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youtube/youtube-request.js?v=20270101a", {${captionLang}}) with tag="YouTube请求初始化", timeout=10, requires_body=true, binary_body_mode=true
+request if ${url} ~= /^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/log_event/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youtube/youtube-request.js?v=20270101a", {${blockUpload}, ${blockShorts}, ${blockImmersive}, ${captionLang}, ${debug}}) with tag="YouTube请求日志事件", timeout=10, requires_body=true, binary_body_mode=true
+
+[MitM]
+hostname = *.googlevideo.com, youtubei.googleapis.com

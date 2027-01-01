@@ -1,0 +1,40 @@
+#!name=小象超市去广告
+#!desc=移除开屏、弹窗、猜你想买、横幅推广与悬浮窗。
+#!openUrl=https://apps.apple.com/app/id1444411068
+#!author=Guo 合并 / 上游 可莉🅥
+#!homepage=https://github.com/guoziqiang233-byte/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/iMaiCai.png
+#!tag=去广告
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管版（2027-01-01 重做，暂存未发布）
+# 底：可莉 iMaiCai_remove_ads（7 Rewrite + 1 Script，MitM 3）。
+# 剔除 businessapi.ksedt.com 驾校推荐一条及其 MitM 主机（与小象无关的
+#   第三方驾校接口，解密范围不应扩大到无关域名）：成品 6 Rewrite + 1 Script，MitM 2。
+# fmz200 XiaoXiangSupermarket / zirawell xiaoxiang 均为可莉子集，无增量可吸收。
+# 脚本自托管 xiaoxiang/xiaoxiang.js（源自可莉 iMaiCai_remove_ads.js 并加异常透传），
+#   不引用上游 raw；上游更新经巡检合并。
+# ============================================================
+
+[Rewrite]
+# 开屏广告
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/homepage\/splash/i then reject_dict(200)
+# 首页 - 领券悬浮红包
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/homepage\/bubble\/operate\/info/i then reject_dict(200)
+# 分类 - 横幅推广
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/jigsaw\/code\/category-banner-\d+\//i then reject_dict(200)
+# 购物车 - 您可能想买
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/poi\/\d+\/order\/recommend\/v\d/i then reject_dict(200)
+# 我的页面 - 轮播图
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/banner\//i then reject_dict(200)
+# 我的页面 - 您可能想买
+request if ${url} ~= /^https:\/\/mall\.meituan\.com\/api\/c\/poi\/\d+\/personal\/recommend/i then reject_dict(200)
+
+[Script]
+# 下发广告（可莉 iMaiCai_remove_ads.js，自托管）
+response if ${url} ~= /^https:\/\/portal-portm\.meituan\.com\/horn_ios\/mergeRequest/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/xiaoxiang/xiaoxiang.js?v=20270101a") with tag="小象超市去广告", timeout=10, requires_body=true
+
+[MitM]
+hostname=portal-portm.meituan.com, mall.meituan.com

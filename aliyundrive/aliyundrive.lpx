@@ -1,0 +1,34 @@
+#!name=阿里云盘去广告
+#!desc=移除首页广告横幅、弹窗与顶部奖励，保留文件与备份功能。
+#!openUrl=https://apps.apple.com/app/id1494661473
+#!author=Guo 合并 / 上游 RuCu6、可莉🅥、奶思(fmz200/wool_scripts)、zirawell(R-Store)
+#!homepage=https://github.com/guoziqiang233-byte/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/AliYunDrive.png
+#!tag=去广告
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管合并版（2027-01-01 重做，暂存未发布）
+# 底：可莉 AliYunDrive_remove_ads（1 Rule + 2 Rewrite + 2 Script，MitM 3）。
+# 吸收 zirawell/R-Store adrive 增量：sign_in_info 与 luckyBottle 一并回空。
+# fmz200/wool_scripts AlibabaCloudDrive.lpx（奶思）同项交叉核对，无额外增量。
+# 防误伤剔除：可莉原 IP-CIDR 203.107.1.1/24 整段 REJECT 删除——/24 裸 IP 段
+#   可能承载阿里云共享服务，fmz200/zirawell 均无此条；widgets 不删
+#   album/coreFeatures/signIn（功能入口，fmz200 版删、可莉版保留，取可莉）。
+# 脚本自托管 aliyundrive/aliyundrive.js（源自可莉/RuCu6，加异常透传），
+#   不引用上游 raw；文件列表/上传下载/分享接口不在拦截范围。
+# ============================================================
+
+[Rewrite]
+# 首页活动签到（zirawell 增量 sign_in_info）
+request if ${url} ~= /^https:\/\/member\.alipan\.com\/v\d\/activity\/sign_in_(info|luckyBottle)/i then reject_dict(200)
+# 首页板块入口推广
+request if ${url} ~= /^https:\/\/api\.alipan\.com\/adrive\/v\d\/file\/getTopFolders/i then reject_dict(200)
+
+[Script]
+response if ${url} ~= /^https:\/\/(biz)?api\.alipan\.com\/apps\/v\d\/users?\/home\/(news|widgets)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/aliyundrive/aliyundrive.js?v=20270101a") with tag="阿里云盘去广告", timeout=10, requires_body=true
+response if ${url} ~= /^https:\/\/member\.alipan\.com\/v\d\/users\/onboard_list/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/aliyundrive/aliyundrive.js?v=20270101a") with tag="阿里云盘去广告", timeout=10, requires_body=true
+
+[MitM]
+hostname = api.alipan.com, member.alipan.com, bizapi.alipan.com

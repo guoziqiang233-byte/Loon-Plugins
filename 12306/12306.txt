@@ -1,0 +1,38 @@
+#!name=12306去广告
+#!desc=移除开屏与首页活动横幅、商品信息流等推广，保留购票与登录功能。
+#!openUrl=https://apps.apple.com/app/id564818797
+#!author=Guo 合并 / 上游 RuCu6、可莉🅥、奶思(fmz200/wool_scripts)、zirawell(R-Store)
+#!homepage=https://github.com/guoziqiang233-byte/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/12306.png
+#!tag=去广告
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管合并版（2027-01-01 重做，暂存未发布）
+# 底：可莉 12306_remove_ads（1 Rule + 1 Rewrite + 1 Script，MitM 2）保留。
+# 交叉核对 fmz200/wool_scripts 12306.lpx（奶思，仅 getAdList 脚本）与
+#   zirawell/R-Store 12306（ad.12306.cn 整域 REJECT + mgw 脚本）：
+#   未吸收整域 REJECT——可莉 DIRECT+删 materialsList/advertParam 更窄，
+#   整域拒绝可能触发开屏配置重试；fmz200 的 kokoryh 脚本与可莉 Rewrite
+#   同接口，不叠加。
+# 脚本自托管 12306/12306.js（源自可莉/RuCu6，只留 12306 分支，
+#   命中广告 operation-type 本地回空，其余透传），不引用上游 raw。
+# 防误伤：只拦 5 个推广 operation-type；购票/登录/支付/候补等
+#   operation 不在名单内一律透传；不解密 mobile.12306.cn 以外域名。
+# ============================================================
+
+[Rule]
+# 放行规则（让开屏接口到达 Rewrite 删字段，而非整域拒绝）
+DOMAIN, ad.12306.cn, DIRECT
+
+[Rewrite]
+# 开屏广告、首页头图广告（只删广告字段，配置其余部分保留）
+response if ${url} ~= /^https:\/\/ad\.12306\.cn\/ad\/ser\/getAdList$/i then response.json.delete(["materialsList", "advertParam"])
+
+[Script]
+# 应用内推广（按 operation-type 精确拦截，功能请求透传）
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn\/otsmobile\/app\/mgs\/mgw\.htm$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/12306/12306.js?v=20270101a") with tag="12306去广告", timeout=10
+
+[MitM]
+hostname = ad.12306.cn, mobile.12306.cn

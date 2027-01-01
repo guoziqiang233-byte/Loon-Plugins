@@ -1,0 +1,32 @@
+#!name=微信外部链接解锁
+#!desc=跳过微信外链中间页，被封禁/支付宝链接弹窗跳转浏览器。
+#!openUrl=https://apps.apple.com/app/id414478124
+#!author=zZPiglet[https://github.com/zZPiglet]
+#!homepage=https://github.com/zZPiglet/Task
+#!icon=https://hub.kelee.one/icons/app/Weixin.png
+#!tag=功能增强
+#!system=iOS,iPadOS
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+
+# ============================================================
+# 自托管版（2027-01-01，暂存未发布）
+# 底：zZPiglet 原版 UnblockURLinWeChat（Loon Plugin + asset 脚本），
+#     经可莉插件中心 Weixin_external_links_unlock 迁移；
+#     可莉托管 JS 为旧版 trueURL 解码逻辑，本版按原版最新逻辑。
+# 改动：[Argument] useCache/forceRedirect 两开关默认关（原版靠改脚本/
+#     BoxJs）；脚本修 "ture" 笔误、$argument 兼容 Loon 数组/对象/字符串、
+#     Loon 通知认 iPad、异常一律透传（详见 wechat-link.js 头注释）。
+# 脚本自托管 wechat-link/wechat-link.js，不引用上游 raw；巡检看原版 diff。
+# 微信小程序去广告自家 wx/wxmini 已是超集，本插件不含小程序规则。
+# ============================================================
+
+[Argument]
+useCache = switch,false,tag=快照显示被封禁链接,desc=开启后在微信内用 web.archive.org 快照打开被封禁链接，关闭则只弹窗跳转浏览器
+forceRedirect = switch,false,tag=强制重定向,desc=开启后灰名单链接在微信内直接 302 跳转，可能出现循环重定向，慎开
+
+[Script]
+http-response ^https\:\/\/(weixin110\.qq|security.wechat)\.com\/cgi-bin\/mmspamsupport-bin\/newredirectconfirmcgi\? script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/wechat-link/wechat-link.js?v=20270101, requires-body=true, timeout=10, argument=[{useCache},{forceRedirect}], tag=微信外部链接解锁
+
+[MitM]
+hostname = weixin110.qq.com, security.wechat.com

@@ -1,0 +1,41 @@
+#!name=Script Hub: 重写 & 规则集转换
+#!desc=把其他工具的 Rewrite、规则集与脚本转换为 Loon 可用格式，入口 script.hub。
+#!author=@小白脸 @xream @keywos @ckyb
+#!homepage=https://github.com/Script-Hub-Org/Script-Hub/tree/main
+#!openurl=https://script.hub/
+#!icon=https://raw.githubusercontent.com/Script-Hub-Org/Script-Hub/main/assets/icon-dark.png
+#!tag=工具
+#!system=iOS,iPadOS
+#!loon_version=3.5.1(998)
+#!date=2027-01-01
+#!select=启用插件随机图标, 启用, 禁用
+#!select=替换原始插件图标, 启用, 禁用
+#!select=插件随机图标合集, Doraemon(100P),Shin-chan(100P),Weslie-Wolffy(100P),Tom-Jerry(100P),Genshin(160P),Shin-Miya(100P),OnePiece(100P),Stitch(100P),Pokemon(112P),PokemonGif(56P),Digimon(56P),Transformers(48P),Maruko-chan(100P),AttackOnTitan(84P),Naruto(284P)
+#!select=ScriptHub通知, 开启通知, 关闭通知, 跟随链接
+#!input=Parser_body_max
+#!input=Parser_http_timeout
+
+# ============================================================
+# 自托管版（2027-01-01，暂存未发布）
+# 底：Script-Hub-Org 官方 Loon 版 modules/script-hub.loon.plugin 原样，
+#     经可莉插件中心 Script-Hub 迁移（可莉版少 3 个图标 select、
+#     Rewrite 转换少 shadowrocket-module 类型，本版按官方）。
+# 改动：四脚本改自托管 script-hub/ 下同名文件（内容与官方 main 一致），
+#     不引用上游 raw；desc 改一句话；其余（select/input/Rule/MitM）原样。
+# 使用前在插件详情为 [PROXY] 项分配代理策略。巡检看官方仓库 diff 后同步四脚本。
+# ============================================================
+
+[Rule]
+DOMAIN,scripthub.vercel.app,PROXY
+
+[Script]
+request if ${url} ~= /^https?:\/\/script\.hub\/($|edit\/|reload)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/script-hub/script-hub.js?v=20270101") with tag="Script Hub: 前端", timeout=300
+
+request if ${url} ~= /^https?:\/\/script\.hub\/file\/_start_\/.+type=(?:qx-rewrite|surge-module|shadowrocket-module|loon-plugin|all-module)/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/script-hub/Rewrite-Parser.js?v=20270101") with tag="Script Hub: 重写转换", timeout=300
+
+request if ${url} ~= /^https?:\/\/script\.hub\/file\/_start_\/.+type=rule-set/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/script-hub/rule-parser.js?v=20270101") with tag="Script Hub: 规则集转换", timeout=300
+
+request if ${url} ~= /^https?:\/\/script\.hub\/convert\//i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/script-hub/script-converter.js?v=20270101") with tag="Script Hub: 脚本转换", timeout=300
+
+[MITM]
+hostname = script.hub, *.script.hub
