@@ -69,6 +69,8 @@ DOMAIN-SUFFIX,mintegral.net,REJECT
 DOMAIN-SUFFIX,aarki.net,REJECT
 DOMAIN-SUFFIX,4dvertible.com,REJECT
 DOMAIN,imasdk.googleapis.com,REJECT
+DOMAIN-SUFFIX,lazybumblebee.com,REJECT
+DOMAIN-SUFFIX,personaly.bid,REJECT
 DOMAIN,admob-gmats.uc.r.appspot.com,REJECT
 
 # ── 三、归因与统计 ──
@@ -77,6 +79,7 @@ DOMAIN-SUFFIX,appsflyer.com,REJECT
 DOMAIN-SUFFIX,kochava.com,REJECT
 DOMAIN-SUFFIX,mparticle.com,REJECT
 DOMAIN-SUFFIX,braze.com,REJECT
+DOMAIN-SUFFIX,braze-images.com,REJECT
 DOMAIN-SUFFIX,app-measurement.com,REJECT
 DOMAIN-SUFFIX,google-analytics.com,REJECT
 DOMAIN-SUFFIX,amplitude.com,REJECT
