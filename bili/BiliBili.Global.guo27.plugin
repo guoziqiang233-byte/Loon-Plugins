@@ -6,8 +6,8 @@
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/icon.png
 #!tag = 🪐 Biliverse
 #!system = iOS,iPadOS,macOS,tvOS
-#!date = 2026-12-26 00:10:00
-#!version = 1.0.22
+#!date = 2027-01-02 18:10:00
+#!version = 1.0.23
 #!system_version = 15
 #!loon_version = 3.5.1(983)
 
@@ -53,7 +53,7 @@ response if ${TopTabs} == true && ${LiveTab} == "保持原样" && ${url} ~= /^ht
 #    脚本自己的 $httpClient 与 App 隧道是两套连接池，替不了它预热，只能让 App 自己有请求走这条线。
 #    进度上报（几十字节、播放期间每 10–20 秒一次）跟线 → 整集播放期间连接都活着，下一集直接复用；
 #    启动时的未读数走港线 → 打开 App 后半分钟内点播放省掉握手。两条都只改出口，不改请求内容。
-request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.view\.v1\.View\/ViewProgress$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/keepalive.js?v=20261213b", {${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}}) with tag="BiliBili.Global.keepalive.progress", timeout=10
+request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.view(?:unite)?\.v1\.View\/ViewProgress$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/keepalive.js?v=20261213b", {${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}}) with tag="BiliBili.Global.keepalive.progress", timeout=10
 request if ${url} ~= /^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.im\.v1\.im\/GetTotalUnread$/i then script("https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/bili/keepalive.js?v=20261213b", {${Proxies.CHN}, ${Proxies.HKG}, ${Proxies.MAC}, ${Proxies.TWN}}) with tag="BiliBili.Global.keepalive.warm", timeout=10
 
 # ── 番剧 / 播放：判区 + 取流 ──
