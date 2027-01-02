@@ -1,12 +1,12 @@
 #!name=优酷去广告
-#!desc=移除开屏、前贴片、暂停与信息流等全场景广告，保留播放与弹幕功能。
+#!desc=去广告并默认以真享4K与真享HiFi起播。
 #!openUrl=https://apps.apple.com/app/id336141475
 #!author=Guo 自托管 / 上游 杏九(xingjiu29/Youku V11.2.31)、可莉🅥、RuCu6、奶思(fmz200/wool_scripts)、zirawell(R-Store)
 #!homepage=https://t.me/XinG9102
 #!icon=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.png
 #!tag=去广告
 #!loon_version=3.5.3(1014)
-#!date=2027-01-01
+#!date=2027-01-02
 
 # ============================================================
 # 自托管版（2027-01-01 重做，暂存未发布）
@@ -34,6 +34,7 @@
 # ============================================================
 
 [Argument]
+forceZhenxiang = switch, true, tag = 默认真享4K与真享HiFi, desc = 起播只保留真享4K（无则最高可用档）与真享HiFi音频
 tabShortDrama = switch, true, tag = 底栏-短剧Tab, desc = 隐藏底部导航栏中的短剧标签
 tabVip = switch, true, tag = 底栏-会员Tab, desc = 隐藏底部导航栏中的会员标签
 tabFindMovie = switch, true, tag = 底栏-淘好片Tab, desc = 隐藏底部导航栏中的淘好片标签
@@ -159,7 +160,8 @@ http-request ^https?:\/\/yk-ssp\.ad\.youku\.com\/(uts\/v1\/.+|unite|ui|rule|adca
 http-request ^https?:\/\/(un-acs\.youku\.com|youku-acs\.m\.taobao\.com|acs\.youkuplay\.com|acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/mtop\.youku\.(xspace\.poplayer\.position\.query|xspace\.system\.layer\.query|xspace\.intelligence\.gettotalconfig\.withdebug|vip\.vserve\.dialog\.query|xmop\.strategyfacadeservice\.getcontent|vip\.onepay\.smart\.(event\.get|rule\.check))\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku.js?v=20270101a, timeout=10, tag=优酷-弹窗拦截
 http-response ^https?:\/\/dorangesource\.alicdn\.com\/im[a-z0-9]+\.json(\?|$) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku.js?v=20270101a, requires-body=true, timeout=10, tag=优酷-云控索引接管
 http-response ^https?:\/\/ups\.youku\.com\/ups\/qget\.json(\?|$) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku.js?v=20270101a, requires-body=true, timeout=10, tag=优酷-预览流去广告
-http-response ^https?:\/\/(un-acs\.youku\.com|youku-acs\.m\.taobao\.com|acs\.youkuplay\.com|acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/(mtop\.youku\.play\.ups\.appinfo\.get|mtop\.youku\.pisp\.scripts\.get|mtop\.youku\.haidai\.lantern\.appconfig\.get|mtop\.youku\.columbus\.home\.(query|feed|module)|mtop\.youku\.columbus\.uc\.query|mtop\.youku\.soku\.yksearch|mtop\.youku\.soku\.common\.homeaientrance\.gethit|mtop\.youku\.xspace\.play\.position\.preload\.query|mtop\.youku\.columbus\.gateway\.new\.execute|mtop\.youku\.columbus\.ycp\.query|mtop\.relationrecommend\.wirelessrecommend\.recommend)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku.js?v=20270101a, requires-body=true, timeout=10, tag=优酷-去广告与内容净化, argument={tabShortDrama,tabVip,tabFindMovie,homeDramaPromo,homeStudyIcon,homeFloatBall,homePromo,chTv,chMovie,chComic,chVariety,chChild,chDoc,chJuhaokan,chSports,chCulture,chAi,chLive,chEnt,chGame,chNews,chZhenxiang,chKnowledge,chLexue,chHealth,chAuto,chOther,sbCoin,sbBuy,sbGame,sPreset,sHomeAIIcon,sHomeAIBubble,sResultAI,sDiscover,sRankList,sFilterMovie,sShortVideoTab,sRelSearch,sRelWorks,sRelShortVideo,sMoreWorks,mineHot,minePromo,mineVipBenefit,mineActivity,mineWelfare,mineExclusiveRec,mineGuessLike,vipCoin,playFreeFlow,playVipBanner,playHighlightsTab,playDirectCard,playBookmark,playRoleWall,playCloudMerch,playMatchGame,playClub,playStarCard,playOtherTabs,playBehindScenes,playExtraClips,playRank,playRec,cmtNotice,cmtTopic}
+http-response ^https?:\/\/(un-acs\.youku\.com|youku-acs\.m\.taobao\.com|acs\.youkuplay\.com|acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/mtop\.youku\.play\.ups\.appinfo\.get\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku-max.js?v=20270102, requires-body=true, timeout=10, tag=优酷-真享4K与真享HiFi, argument={forceZhenxiang}
+http-response ^https?:\/\/(un-acs\.youku\.com|youku-acs\.m\.taobao\.com|acs\.youkuplay\.com|acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/(mtop\.youku\.pisp\.scripts\.get|mtop\.youku\.haidai\.lantern\.appconfig\.get|mtop\.youku\.columbus\.home\.(query|feed|module)|mtop\.youku\.columbus\.uc\.query|mtop\.youku\.soku\.yksearch|mtop\.youku\.soku\.common\.homeaientrance\.gethit|mtop\.youku\.xspace\.play\.position\.preload\.query|mtop\.youku\.columbus\.gateway\.new\.execute|mtop\.youku\.columbus\.ycp\.query|mtop\.relationrecommend\.wirelessrecommend\.recommend)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/youku/youku.js?v=20270101a, requires-body=true, timeout=10, tag=优酷-去广告与内容净化, argument={tabShortDrama,tabVip,tabFindMovie,homeDramaPromo,homeStudyIcon,homeFloatBall,homePromo,chTv,chMovie,chComic,chVariety,chChild,chDoc,chJuhaokan,chSports,chCulture,chAi,chLive,chEnt,chGame,chNews,chZhenxiang,chKnowledge,chLexue,chHealth,chAuto,chOther,sbCoin,sbBuy,sbGame,sPreset,sHomeAIIcon,sHomeAIBubble,sResultAI,sDiscover,sRankList,sFilterMovie,sShortVideoTab,sRelSearch,sRelWorks,sRelShortVideo,sMoreWorks,mineHot,minePromo,mineVipBenefit,mineActivity,mineWelfare,mineExclusiveRec,mineGuessLike,vipCoin,playFreeFlow,playVipBanner,playHighlightsTab,playDirectCard,playBookmark,playRoleWall,playCloudMerch,playMatchGame,playClub,playStarCard,playOtherTabs,playBehindScenes,playExtraClips,playRank,playRec,cmtNotice,cmtTopic}
 
 [MitM]
 hostname = yk-ssp.ad.youku.com, ups.youku.com, un-acs.youku.com, youku-acs.m.taobao.com, acs.youkuplay.com, acs.youku.com, acs.m.taobao.com, dorangesource.alicdn.com, activity.youku.com
