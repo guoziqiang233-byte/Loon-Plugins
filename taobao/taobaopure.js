@@ -3,6 +3,9 @@
 // 并入：可莉 RuCu6 的 Taobao_remove_ads.js，负责 poplayer 开屏活动模板的响应净化。
 // 去重：两边重叠的 mtop 广告接口统一走请求阶段本地应答（不再用 Rewrite 的 reject_dict，避免抢槽位）；
 //       poplayer 模板改由本脚本响应净化（不再 reject-dict，避免请求被终止后脚本跑不到）。
+// v25：并入杏九（xingjiu29/Taobao）订单页推荐去除：relationrecommend.newfacerecommend.recommend 请求里只有订单类场景
+//      （recommend_orderlist/orderdetail/pay_success/waitpay/order*）时本地空回；漏网的响应按 containers 清订单类 sections 并标末页。
+//      订单本身的接口不碰，购物车/收藏/我的等非订单推荐场景不处理（混合场景请求放行、只清响应里的订单容器）。
 // v24：首页店铺流里带「广告」标的店（商家买的排位，都是能正常点外卖的真店）不再删，原样显示；横幅、轮播等广告卡片照旧去掉。
 //      广告店多的地区（成都实测 6～9 成）删完每页只剩一两家，内容不满一屏滑不动，App 就不加载下一页。
 // v23：首页店铺流某一页全是竞价广告店时，删空后 App 不再往下翻、一直「加载中」；这种页补回上一家刚显示过的正常店，翻页继续。
@@ -70,6 +73,19 @@ function taobaopure() {
       [GW("(?:o2o\\.ad(?:\\.(?:exposure|click)\\.get)?|life\\.ad\\.click\\.get|alsc\\.kbtcdp\\.ele\\.(?:feedback|batchfeedback)|alsc\\.notify\\.marketbanneruserfeedback|alsc\\.playgame\\.widget\\.token\\.query|alsc\\.eleme\\.miniapp\\.popup|eleme\\.bulletin|taobao\\.upp\\.service\\.gateway)\\/"), '{"data":{},' + OK + '}'],
       [/^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|idle\.home\.welcome)|trip\.activity\.querytmsresources)/, '{"data":{},' + OK + '}']
     ];
+    // 订单页推荐流（杏九）：请求体场景全是订单类才本地空回，省一次往返；混有非订单场景就放行，靠响应净化只清订单容器
+    if (url.includes("mtop.relationrecommend.newfacerecommend.recommend")) {
+      let rb = (typeof $request !== "undefined" && $request && typeof $request.body === "string") ? $request.body : "";
+      try { if (rb.includes("%")) rb = decodeURIComponent(rb); } catch (_) {}
+      const scenes = rb.match(/recommend_[a-z0-9_]+/gi) || [];
+      const orderScenes = [...new Set(scenes.filter((x) => /^recommend_(?:order|waitpay|pay_success)/i.test(x)))];
+      if (orderScenes.length && orderScenes.length === new Set(scenes).size) {
+        const containers = {};
+        for (const sc of orderScenes) containers[sc] = { base: { sections: [], pageParams: { isLastPage: "y" } } };
+        return echo(200, "application/json", JSON.stringify({ api: "mtop.relationrecommend.newfacerecommend.recommend", data: { containers }, ret: ["SUCCESS::调用成功"], v: "1.0" }));
+      }
+      return $done({});
+    }
     for (const [re, body] of LOCAL) if (re.test(url)) return echo(200, body[0] === "{" ? "application/json" : "text/plain", body);
     return $done({});
   }
@@ -162,6 +178,27 @@ function taobaopure() {
   const KK_DROP = new Set(["0元领水果", "免费领水果", "天天抽奖", "天天赚现金", "天天夺宝", "赚吃货豆", "借钱", "信用卡", "数字藏品", "先享后付", "下单返"]);
   const isDropKk = (n, bc) => KK_DROP.has(n) || bc.startsWith("JR#") || ["XXHF#1", "YH#1", "YH#4", "YH#7", "YH#9"].includes(bc);
   const DROP_FUNC = new Set(["下单返", "天天赚现金", "天天夺宝", "天天抽奖", "免费领水果", "0元领水果", "邀友跑单", "合作开店", "先享后付", "小饿评审", "碳账户", "我的公益", "借钱", "信用卡"]);
+
+  // ── 订单页推荐流响应净化（杏九）：只清订单类 containers，订单与其它容器原样 ──
+  if (url.includes("mtop.relationrecommend.newfacerecommend.recommend") || url.includes("mtop.taobao.wireless.home.awesome.recommend")) {
+    if (!hasAny(raw, ['"containers"', "order", "waitpay", "pay_success"])) return $done({});
+    let obj;
+    try { obj = JSON.parse(raw); } catch (_) { return $done({}); }
+    const cs = obj && obj.data && obj.data.containers;
+    if (!cs || typeof cs !== "object") return $done({});
+    let ch = false;
+    for (const k of Object.keys(cs)) {
+      if (!/(?:order|waitpay|pay_success)/i.test(k)) continue;
+      const c = cs[k];
+      if (!c || typeof c !== "object") continue;
+      if (c.base && typeof c.base === "object") {
+        if (Array.isArray(c.base.sections) && c.base.sections.length) { c.base.sections = []; ch = true; }
+        if (c.base.pageParams && typeof c.base.pageParams === "object" && c.base.pageParams.isLastPage !== "y") { c.base.pageParams.isLastPage = "y"; ch = true; }
+      }
+      if (c.delta && typeof c.delta === "object" && Array.isArray(c.delta.sections) && c.delta.sections.length) { c.delta.sections = []; ch = true; }
+    }
+    return ch ? send(obj) : $done({});
+  }
 
   // ── 淘宝开屏活动模板（poplayer）：清空图片 / 视频并关闭 ──
   if (/^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json/.test(url)) {

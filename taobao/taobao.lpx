@@ -1,12 +1,12 @@
 #!name = 淘宝去广告
-#!desc = 淘宝去开屏、弹窗、信息流和界面广告。
-#!author = RuCu6 / Hey-sayiwanna（合并去重）
+#!desc = 淘宝去开屏、弹窗、信息流、订单页推荐和界面广告。
+#!author = RuCu6 / Hey-sayiwanna / 杏九（合并去重）
 #!openUrl = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobao-loon.html
 #!icon = https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/icon.png
 #!homepage = https://hub.kelee.one
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(998)
-#!date = 2027-01-01
+#!date = 2027-01-02
 #!tag = 去广告
 
 [Rule]
@@ -48,6 +48,9 @@ DOMAIN-SUFFIX,alipayobjects.com,DIRECT
 
 [Rewrite]
 # 配置下发每次拿完整内容（不让服务器回 304），脚本才能净化
+# 订单推荐接口强制 gzip 并去掉 zstd 字典头，响应脚本才能解开净化（杏九做法，收窄到推荐接口）
+^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:relationrecommend\.newfacerecommend\.recommend|taobao\.wireless\.home\.awesome\.recommend)\/ header-replace Accept-Encoding gzip
+^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:relationrecommend\.newfacerecommend\.recommend|taobao\.wireless\.home\.awesome\.recommend)\/ header-del available-dictionary Available-Dictionary x-zstd X-Zstd
 
 # 淘宝二楼配置（不返回空，只让页面拿不到广告楼层）；poplayer 模板改由脚本响应净化，这里不再 reject，避免请求被终止
 ^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.(volvo\.secondfloor\.getconfig|wireless\.home\.newface\.awesome\.get) reject-dict
@@ -63,12 +66,16 @@ DOMAIN-SUFFIX,alipayobjects.com,DIRECT
 # 二、闪购开屏、弹窗、二楼、底栏动效、广告上报：请求阶段本地 0ms 秒回，不等服务器
 
 # 三、淘宝本体开屏与广告接口：请求阶段直接回 mtop 空包（合并后两条上游的重复项只留这一处，避免 Rewrite 与 Script 抢槽位）
-http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|idle\.home\.welcome)|trip\.activity\.querytmsresources) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=false, timeout=8, tag=淘宝开屏与广告接口本地秒回
+http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise|alimusic\.common\.mobileservice\.startinit|taobao\.(?:wireless\.home\.splash|idle\.home\.welcome)|trip\.activity\.querytmsresources) script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270102, requires-body=false, timeout=8, tag=淘宝开屏与广告接口本地秒回
 
 # 四、闪购首页、我的、消息、订单、配置等核心接口净化（保留正常内容，只删广告位）
 
 # 五、淘宝开屏活动模板：清空图片 / 视频并关闭（可莉分支）
-http-response ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270101, requires-body=true, timeout=10, tag=淘宝开屏活动模板净化
+http-response ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270102, requires-body=true, timeout=10, tag=淘宝开屏活动模板净化
+
+# 六、订单页推荐去除（杏九）：请求场景全是订单类时本地空回，漏网响应清订单类 containers
+http-request ^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270102, requires-body=true, timeout=8, tag=淘宝订单推荐本地空回
+http-response ^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:relationrecommend\.newfacerecommend\.recommend|taobao\.wireless\.home\.awesome\.recommend)\/ script-path=https://raw.githubusercontent.com/guoziqiang233-byte/Loon-Plugins/main/taobao/taobaopure.js?v=20270102, requires-body=true, timeout=10, tag=淘宝订单推荐响应净化
 
 [MitM]
-hostname = acs.m.taobao.com, guide-acs.m.taobao.com, openacs.m.taobao.com, heic.alicdn.com, gw.alicdn.com, poplayer.template.alibaba.com
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, openacs.m.taobao.com, acs.m.taobao.com.gds.alibabadns.com, guide-acs.m.taobao.com.gds.alibabadns.com, trade-acs.m.taobao.com.gds.alibabadns.com, heic.alicdn.com, gw.alicdn.com, poplayer.template.alibaba.com
