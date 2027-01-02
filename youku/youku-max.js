@@ -1,7 +1,10 @@
 // 优酷取流：默认只保留真享4K（无则最高可用档）与真享HiFi音频，删广告字段。
-// v2: 真机证明只删 stream 时 App 仍显示/切回「智能」档——默认/选中清晰度字段
-// 与清晰度菜单在 stream 之外。v2 一并把默认档位字段改到保留档、菜单只留保留档，
-// 并记录结构摘要（只记字段名与档位代码，不记 URL/token）供下轮定位。
+// v2 真机(19:12)证明: stream 只剩真享4K(cm fv5hd4/1608)界面仍智能, 且 v2 的
+// default/menu 改动一条没命中。结构摘要暴露真实字段: controller.startClarity、
+// controller.stream_config、ppStreamConfig.default、video.stream_types/st_sorted、
+// vip.frane_4k/super_defi/*Experience(试用/权益)。v3 只动这些已暴露字段:
+// 默认字段改到保留档、菜单数组删智能与被删档, 并记录这些字段的实际值
+// (只记档位/试用状态, 不记 URL/token/账号)判断试用是否过期。
 (function () {
   var done = function (o) { $done(o || {}); };
   try {
@@ -163,8 +166,82 @@
     if (data && typeof data === "object") {
       ["ad", "ykad"].forEach(function (k) { if (k in data) { delete data[k]; changed = true; } });
     }
+    function safeVal(v) {
+      try {
+        var t = JSON.stringify(v);
+        if (t == null) return String(v);
+        return t.replace(/https?:[^"\s]+/g, "<url>").slice(0, 500);
+      } catch (e) { return "?"; }
+    }
+    function setDefaultField(obj, key, path) {
+      if (!obj || typeof obj !== "object" || !(key in obj) || !keptVideoCode) return;
+      var v = obj[key];
+      if (typeof v === "string" && v !== keptVideoCode) {
+        logs.push(path + "=" + v + "->" + keptVideoCode);
+        obj[key] = keptVideoCode; changed = true;
+      } else if (v && typeof v === "object" && !Array.isArray(v)) {
+        ["clarity", "stream_type", "type", "default", "value", "code", "name"].forEach(function (k) {
+          if (typeof v[k] === "string" && v[k] !== keptVideoCode &&
+              (removedCodes[v[k]] || /智能|smart|auto/i.test(v[k]))) {
+            logs.push(path + "." + k + "=" + v[k] + "->" + keptVideoCode);
+            v[k] = keptVideoCode; changed = true;
+          }
+        });
+      }
+    }
+    function filterCodeArray(obj, key, path) {
+      if (!obj || !Array.isArray(obj[key]) || obj[key].length < 2) return;
+      var before = obj[key];
+      var after = before.filter(function (it) {
+        var t = typeof it === "object" ? JSON.stringify(it) : String(it);
+        if (keptVideoCode && t.indexOf(keptVideoCode) >= 0) return true;
+        if (/"auto"|智能|smart/i.test(t)) return false;
+        for (var c in removedCodes) { if (t.indexOf(c) >= 0) return false; }
+        return true;
+      });
+      if (after.length && after.length !== before.length) {
+        logs.push(path + " " + before.length + "->" + after.length);
+        obj[key] = after; changed = true;
+      }
+    }
+    function targetedFixAndTrialLog() {
+      var d = root && root.data && root.data.data;
+      if (!d || typeof d !== "object") return "";
+      var parts = [];
+      var ctl = d.controller || {}, pp = d.ppStreamConfig, vid = d.video || {}, vip = d.vip || {};
+      parts.push("startClarity=" + safeVal(ctl.startClarity));
+      parts.push("stream_config=" + safeVal(ctl.stream_config));
+      parts.push("hbr4k_open=" + safeVal(ctl.hbr4k_open));
+      parts.push("ppStreamConfig=" + safeVal(pp));
+      parts.push("video.stream_types=" + safeVal(vid.stream_types));
+      parts.push("video.st_sorted=" + safeVal(vid.st_sorted));
+      parts.push("video.audio_types=" + safeVal(vid.audio_types));
+      ["frane_4k", "super_defi", "hdr_super_defi", "super_defi_ordinary",
+       "clarity1080Experience", "contentExperience", "adExperience",
+       "hd3", "shda", "audioEffect", "svipAudioEffect"].forEach(function (k) {
+        if (k in vip) parts.push("vip." + k + "=" + safeVal(vip[k]));
+      });
+      if (enabled && keptVideoCode) {
+        setDefaultField(ctl, "startClarity", "controller.startClarity");
+        if (pp && typeof pp === "object") setDefaultField(pp, "default", "ppStreamConfig.default");
+        else if (typeof pp === "string" && pp !== keptVideoCode) {
+          logs.push("ppStreamConfig=" + pp + "->" + keptVideoCode);
+          d.ppStreamConfig = keptVideoCode; changed = true;
+        }
+        filterCodeArray(vid, "stream_types", "video.stream_types");
+        filterCodeArray(vid, "st_sorted", "video.st_sorted");
+        if (ctl.stream_config && typeof ctl.stream_config === "object") {
+          filterCodeArray(ctl.stream_config, "stream_types", "controller.stream_config.stream_types");
+          setDefaultField(ctl.stream_config, "default", "controller.stream_config.default");
+          setDefaultField(ctl.stream_config, "startClarity", "controller.stream_config.startClarity");
+        }
+      }
+      return parts.join(" ");
+    }
     if (enabled) { walk(root, "$", 0); fixDefaults(root, "$", 0); }
-    try { console.log("[youku-max] v2 enabled=" + enabled + " " + (logs.join(" | ") || "no-stream-array") + " || " + structureSummary()); } catch (e) {}
+    var trialLog = "";
+    try { trialLog = targetedFixAndTrialLog(); } catch (e) { trialLog = "targeted-error " + e; }
+    try { console.log("[youku-max] v3 enabled=" + enabled + " " + (logs.join(" | ") || "no-stream-array") + " || " + trialLog); } catch (e) {}
     if (!changed) return done();
     done({ body: prefix + JSON.stringify(root) + suffix });
   } catch (e) {
